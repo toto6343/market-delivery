@@ -49,6 +49,7 @@ def test_full_report_twice_identical_and_json(sc):
     assert sa == json.dumps(b, ensure_ascii=False, sort_keys=True)
     assert a["llm"]["used"] is False
     assert "성공 확률이 아니라" in a["report_markdown"]
+    assert "## 5. 이용 안내" in a["report_markdown"] and a["meta"]["usage_notice"] == C.USAGE_NOTICE
 
 
 def test_weights_sum_100():

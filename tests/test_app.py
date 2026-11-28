@@ -57,6 +57,17 @@ def test_run_rejects_single_area():
 def test_run_unsupported_message():
     notice, summary, *_ = app.run("송파구", "카페", 5000, None, [], None, False)
     assert notice.startswith("❌") and summary is None
+    assert "👉 지원 지역은 성동구, 마포구, 강남구" in notice
+
+
+def test_run_empty_budget_gives_fix_hint():
+    notice, summary, *_ = app.run("마포구", "카페", None, None, [], None, False)
+    assert notice.startswith("❌") and "👉 예산은" in notice and summary is None
+
+
+def test_summary_table_is_compact_for_mobile():
+    _, summary, *_ = app.run("마포구", "카페", 5000, None, [], None, False)
+    assert list(summary.columns) == ["순위", "상권배후지", "총점", "판정", "구 내", "임대료"]
 
 
 def test_examples_match_scenarios():
@@ -105,3 +116,11 @@ def test_ui_events_not_callable_as_api():
 def test_run_llm_ignores_missing_state():
     assert app.run_llm(None, True) == ""
     assert app.run_llm({"ok": False}, True) == ""
+
+
+def test_mobile_cards_in_chart_html():
+    _, summary, _, chart, *_ = app.run("마포구", "카페", 5000, None, [], None, False)
+    assert chart.count('class="sw-card"') == len(summary)          # 후보마다 카드 1장
+    assert "@media (max-width: 640px)" in chart and ".sw-summary-table{display:none" in chart
+    for name in summary["상권배후지"]:
+        assert name in chart

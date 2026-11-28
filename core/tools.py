@@ -121,6 +121,7 @@ def _meta() -> dict:
         "growth_from_year": m["growth_from_year"],
         "score_population": "서울 전체 같은 업종 상권배후지",
         "disclaimer": C.DISCLAIMER,
+        "usage_notice": C.USAGE_NOTICE,
     }
 
 

@@ -102,4 +102,7 @@ def render_markdown(inputs: dict, cmp_: dict, risks: dict) -> str:
         L.append(f"- {src}")
     L.append("- 참고 점포 수: 소상공인시장진흥공단 상가(상권)정보 2026.09 (점수 미반영)")
     L.append(f"- 샘플(추정) 데이터 사용 항목: 없음. 가정값: 예산 확인용 매장 면적")
+    L.append("")
+    L.append("## 5. 이용 안내")
+    L.append(C.USAGE_NOTICE)
     return "\n".join(L) + "\n"

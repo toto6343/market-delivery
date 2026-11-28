@@ -42,6 +42,7 @@
 | 항목 | 구현 | 검증 | 상태 |
 |---|---|---|---|
 | 점수 시각화 | 후보별 6개 항목 막대그래프(HTML, 밝은/어두운 테마), 점수 표 색 구분(50점 중립, 높음 파랑·낮음 주황) | `test_run_success_matches_core`, `test_score_cell_colors`, 브라우저 확인 | 완료 |
+| 휴대폰 화면 | 640px 이하에서는 후보 비교 표 대신 후보 카드(순위·이름·행정동·총점·판정·구 내 순위·임대료 부담) 표시 | `test_mobile_cards_in_chart_html`, 브라우저 375px·데스크톱·어두운 테마 확인 | 완료 |
 | AI 해석 2단계 표시 | 분석 결과를 먼저 보여 주고 AI 해석은 이어서 채움(진행 문구 표시) | `test_run_shows_llm_placeholder_then_llm_step_reports_status` | 완료 |
 | 호출 로그 | 공개 함수마다 한 줄 로그(예산은 구간만) | 수동 확인 | 완료 |
 | 상태 확인 | MCP HTTP `GET /health` (토큰 예외 경로) | `test_health_is_public_but_mcp_still_needs_token` | 완료 |
@@ -53,6 +54,7 @@
 | MCP HTTP 외부 공개 보호 | 외부 주소는 허용 호스트 + Bearer 토큰 필수, 없으면 시작 거부 | `test_http_refuses_public_bind_without_allowed_hosts_and_token`, `test_http_bearer_token_required_when_set` | 완료 |
 | LLM 비용 남용 방지 | `LLM_ENABLED` 기본 꺼짐, 시간당 호출 한도, 응답 길이 제한 | `test_llm_off_unless_enabled`, `test_llm_hourly_quota` | 완료 |
 | CI·의존성 | Actions 읽기 전용 권한, `pip-audit`, requirements↔lock 일치 검사, Dependabot | 로컬 `pip-audit`: 알려진 취약점 없음(2026-11-28) | 완료 (CI 실행은 push 후 확인) |
+| 이용 안내(면책) | `config.USAGE_NOTICE` → 리포트 5절, 화면 하단, MCP 응답 `meta.usage_notice` | `test_full_report_twice_identical_and_json` | 완료 |
 | 화면 API 위조 방지 | 화면 이벤트 비공개, AI 해석은 서버 `gr.State`의 분석 결과로만 생성(브라우저가 보낸 값 무시) | `test_ui_events_not_callable_as_api`, `test_run_llm_ignores_missing_state` | 완료 |
 | MCP 입력 크기 | `area_codes` 스키마 2~3개 제한 | `test_mcp_schema_limits_area_codes` | 완료 |
 | LLM 호출 기록 | 제공자·모델·결과·캐시·시간만 로그(내용·키 없음) | 수동 확인 | 완료 |

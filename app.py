@@ -37,11 +37,12 @@ def _summary_df(cmp_: dict) -> pd.DataFrame:
     rows = []
     for c in cmp_["candidates"]:
         bc = c["budget_check"] or {}
+        # 휴대폰(375px)에서도 한 화면에 들어가도록 짧은 열 6개만 둔다. 행정동은 막대그래프 범례와 리포트에 있다
         rows.append({
-            "순위": c["compare_rank"], "상권배후지": c["area"]["name"], "행정동": c["area"]["dong"],
+            "순위": c["compare_rank"], "상권배후지": c["area"]["name"],
             "총점": c["total"], "판정": VERDICT_ICON.get(c["verdict"]["label"], c["verdict"]["label"]),
-            "구 내 순위": f"{c['rank']['gu_rank']}/{c['rank']['gu_n']}",
-            "예산 대비 임대료": bc.get("status", "-"),
+            "구 내": f"{c['rank']['gu_rank']}/{c['rank']['gu_n']}",
+            "임대료": bc.get("status", "-"),
         })
     return pd.DataFrame(rows)
 
@@ -99,6 +100,20 @@ _CHART_CSS = """
 .sw-axis{display:grid;grid-template-columns:76px 1fr 40px;gap:8px;color:var(--muted);font-size:11px;margin-top:2px}
 .sw-axis div{display:flex;justify-content:space-between}
 .sw-foot{color:var(--muted);font-size:11px;margin-top:4px}
+/* 휴대폰(640px 이하)에서는 후보 비교 표 대신 카드로 보여 준다 */
+.sw-cards{display:none;flex-direction:column;gap:8px;margin:0 0 12px}
+.sw-card{border:1px solid var(--grid);border-left:4px solid var(--c);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.sw-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sw-card-name{font-weight:600}
+.sw-card-name small{color:var(--muted);font-weight:400;margin-left:4px}
+.sw-card-total{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw-card-total small{font-size:11px;color:var(--muted);font-weight:400}
+.sw-card-meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:12px;margin-top:4px}
+.sw-card-meta b{color:var(--ink);font-weight:600}
+@media (max-width: 640px){
+  .sw-cards{display:flex}
+  .sw-summary-table{display:none !important}
+}
 """
 
 
@@ -108,7 +123,8 @@ def _chart_html(cmp_: dict) -> str:
                      .replace("@@DARK@@", "".join(f"--s{i}:{c};" for i, c in enumerate(_SERIES_DARK))))
     esc = html.escape
     legend = "".join(
-        f'<span class="sw-leg"><i style="background:var(--s{i})"></i>{c["compare_rank"]}. {esc(c["area"]["name"])}</span>'
+        f'<span class="sw-leg"><i style="background:var(--s{i})"></i>{c["compare_rank"]}. {esc(c["area"]["name"])}'
+        f' <small style="color:var(--muted)">{esc(c["area"]["dong"])}</small></span>'
         for i, c in enumerate(cands))
     rows = []
     for j, (key, cfg) in enumerate(C.ITEMS.items()):
@@ -123,11 +139,23 @@ def _chart_html(cmp_: dict) -> str:
                 f'<span class="sw-val">{it["score"]:.1f}{"*" if flag else ""}</span></div>')
         rows.append(f'<div class="sw-row"><div class="sw-lab">{cfg["label"]}<small>가중치 {cfg["weight"]}</small></div>'
                     f'<div class="sw-bars">{"".join(bars)}</div></div>')
+    cards = []
+    for i, c in enumerate(cands):
+        bc = c["budget_check"] or {}
+        cards.append(
+            f'<div class="sw-card" style="--c:var(--s{i})"><div class="sw-card-top">'
+            f'<div class="sw-card-name">{c["compare_rank"]}. {esc(c["area"]["name"])}<small>{esc(c["area"]["dong"])}</small></div>'
+            f'<div class="sw-card-total">{c["total"]}<small> 점</small></div></div>'
+            f'<div class="sw-card-meta"><span>판정 <b>{esc(VERDICT_ICON.get(c["verdict"]["label"], c["verdict"]["label"]))}</b></span>'
+            f'<span>구 내 <b>{c["rank"]["gu_rank"]}/{c["rank"]["gu_n"]}</b></span>'
+            f'<span>임대료 <b>{esc(bc.get("status", "-"))}</b></span></div></div>')
     return (f"<style>{css}</style>"
-            '<div class="sw-chart" role="img" aria-label="후보별 6개 항목 점수 막대그래프. 같은 값은 항목별 점수 표 탭에 있습니다.">'
+            '<div class="sw-chart">'
+            f'<div class="sw-cards" aria-label="후보 비교">{"".join(cards)}</div>'
+            '<div role="img" aria-label="후보별 6개 항목 점수 막대그래프. 같은 값은 항목별 점수 표 탭에 있습니다.">'
             f'<div class="sw-legend">{legend}</div>{"".join(rows)}'
             '<div class="sw-axis"><span></span><div><span>0</span><span>50 (중앙)</span><span>100</span></div><span></span></div>'
-            '<div class="sw-foot">* 데이터 없음(50점 처리) 또는 표본 적음. 막대에 마우스를 올리면 자세히 보입니다.</div></div>')
+            '<div class="sw-foot">* 데이터 없음(50점 처리) 또는 표본 적음. 막대에 마우스를 올리면 자세히 보입니다.</div></div></div>')
 
 
 def _notice(cmp_: dict) -> str:
@@ -150,6 +178,21 @@ def _notice(cmp_: dict) -> str:
     return "\n\n".join(lines)
 
 
+ERROR_HINTS = {
+    "UNSUPPORTED_REGION": f"지원 지역은 {', '.join(GU_CHOICES)}입니다. 왼쪽 '지역'에서 골라 주세요.",
+    "UNSUPPORTED_INDUSTRY": f"지원 업종은 {', '.join(INDUSTRY_CHOICES)}입니다. 왼쪽 '업종'에서 골라 주세요.",
+    "INVALID_INPUT": (f"예산은 {C.BUDGET_MIN_MANWON:,}~{C.BUDGET_MAX_MANWON:,}만원 사이 숫자로 넣고, "
+                      "직접 비교는 2~3곳을 고르거나 비워 두세요. 면적은 10~1000㎡입니다."),
+    "INSUFFICIENT_DATA": "이 조합은 비교할 수 있는 상권이 부족합니다. 다른 업종이나 지역을 골라 보세요.",
+    "INTERNAL_ERROR": "잠시 후 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.",
+}
+
+
+def _error_notice(code: str, message: str) -> str:
+    hint = ERROR_HINTS.get(code)
+    return f"❌ {message}" + (f"\n\n👉 {hint}" if hint else "") + "\n\n예시 입력을 누르면 바로 결과를 볼 수 있습니다."
+
+
 def run(gu, industry, budget, experience, area_codes, area_m2, use_llm):
     """분석(빠름)만 한다. AI 해석은 run_llm이 이어서 채운다.
     반환: notice, summary, scores, chart, report, llm, raw(화면 표시용), state(서버 보관용, 브라우저로 가지 않음)"""
@@ -157,11 +200,11 @@ def run(gu, industry, budget, experience, area_codes, area_m2, use_llm):
     codes = list(area_codes) if area_codes else None
     if codes and not (C.COMPARE_MIN <= len(codes) <= C.COMPARE_MAX):
         msg = f"직접 비교는 {C.COMPARE_MIN}~{C.COMPARE_MAX}곳을 고르세요. (비워 두면 자동으로 상위 3곳을 고릅니다)"
-        return f"❌ {msg}", None, None, "", "", "", None, None
+        return _error_notice("INVALID_INPUT", msg), None, None, "", "", "", None, None
     m2 = float(area_m2) if area_m2 else None
     r = core.create_report(gu, industry, budget, exp, codes, m2, use_llm=False)
     if not r["ok"]:
-        return f"❌ {r['error']['message']}", None, None, "", "", "", r, None
+        return _error_notice(r["error"]["code"], r["error"]["message"]), None, None, "", "", "", r, None
     cmp_ = r["comparison"]
     llm_md = "⏳ _AI 해석을 생성하는 중입니다… (점수·순위는 이미 나와 있습니다)_" if use_llm else ""
     return (_notice(cmp_), _summary_df(cmp_), _score_styler(_score_df(cmp_)), _chart_html(cmp_),
@@ -242,7 +285,8 @@ def build() -> gr.Blocks:
                     "모든 숫자는 공공데이터로 코드가 계산합니다.")
         # 결과 컴포넌트를 먼저 만들고(render=False) 아래에서 배치한다 → 예시 버튼을 입력 바로 아래에 둘 수 있다
         notice = gr.Markdown(render=False)
-        summary = gr.Dataframe(label="후보 비교", interactive=False, wrap=True, render=False)
+        summary = gr.Dataframe(label="후보 비교 (임대료 = 예산 대비 12개월 임대료 부담, 점수 미반영)",
+                               interactive=False, render=False, elem_classes=["sw-summary-table"])
         chart = gr.HTML(render=False)
         scores = gr.Dataframe(label="항목별 점수 (0~100, 서울 같은 업종 내 백분위 · 파랑=높음, 주황=낮음)",
                               interactive=False, wrap=True, render=False)
@@ -284,6 +328,7 @@ def build() -> gr.Blocks:
                         raw.render()
         with gr.Tab("데이터 현황"):
             gr.Markdown(status_markdown())
+        gr.Markdown(f"<small>{C.USAGE_NOTICE}</small>")
 
         # 화면 전용 이벤트는 API로 열지 않는다(외부 연동은 MCP 서버로만)
         for comp in (gu, industry):
