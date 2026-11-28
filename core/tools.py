@@ -10,6 +10,7 @@ import functools
 import logging
 import math
 import re
+import time
 
 import pandas as pd
 
@@ -18,11 +19,11 @@ from . import data
 from .scoring import RAW_DESC, STATUS_MISSING, STATUS_OK, STATUS_SMALL, score_table
 
 ITEM_SOURCES = {
-    "demand": "서울시 상권분석서비스 상주인구·직장인구(상권배후지)",
+    "demand": "서울시 상권분석서비스 상주인구·직장인구·길단위인구(상권배후지)",
     "competition": "서울시 상권분석서비스 점포(상권배후지) + 상주·직장인구",
     "sales": "서울시 상권분석서비스 추정매출(상권배후지) + 점포",
     "stability": "서울시 상권분석서비스 점포(상권배후지)",
-    "cost": "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(집합상가)",
+    "cost": "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(소규모 상가)",
     "growth": "서울시 상권분석서비스 추정매출(상권배후지)",
 }
 
@@ -40,18 +41,62 @@ def _err(e: CoreInputError) -> dict:
 _log = logging.getLogger("sangwon.core")
 
 
+def _budget_bucket(v) -> str:
+    """로그용 예산 구간. 정확한 금액은 남기지 않는다."""
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return "-"
+    for hi, label in ((3000, "<3천"), (5000, "3천~5천"), (10000, "5천~1억"), (30000, "1억~3억")):
+        if v < hi:
+            return label
+    return "3억+"
+
+
+def _log_fields(fn_name: str, args: tuple, kwargs: dict) -> str:
+    """호출 로그에 남길 값만 고른다: 지역·업종·예산 구간·지정 후보 수 (개인정보·자유 입력 없음)."""
+    import inspect
+
+    try:
+        bound = inspect.signature(_PUBLIC[fn_name]).bind_partial(*args, **kwargs).arguments
+    except (KeyError, TypeError):
+        return ""
+    parts = []
+    for k in ("gu", "industry"):
+        v = bound.get(k)
+        if isinstance(v, str) and len(v) <= 20:
+            parts.append(f"{k}={v}")
+    if "area_code" in bound:
+        parts.append(f"area={str(bound['area_code'])[:10]}")
+    if "budget_manwon" in bound:
+        parts.append(f"budget={_budget_bucket(bound['budget_manwon'])}")
+    codes = bound.get("area_codes")
+    if isinstance(codes, (list, tuple)):
+        parts.append(f"area_codes={len(codes)}")
+    return " ".join(parts)
+
+
+_PUBLIC: dict = {}
+
+
 def _safe(fn):
-    """예상하지 못한 예외도 JSON 오류로 돌려준다. 내부 경로·스택은 사용자에게 보이지 않고 로그(stderr)에만 남는다."""
+    """예상하지 못한 예외도 JSON 오류로 돌려준다. 내부 경로·스택은 사용자에게 보이지 않고 로그(stderr)에만 남는다.
+    호출마다 한 줄 로그(함수·지역·업종·예산 구간·결과 코드·걸린 시간)를 남긴다."""
+    _PUBLIC[fn.__name__] = fn
+
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
+        t0 = time.perf_counter()
         try:
-            return fn(*args, **kwargs)
+            result = fn(*args, **kwargs)
         except CoreInputError as e:
-            return _err(e)
+            result = _err(e)
         except Exception:
             _log.exception("core.%s 실패", fn.__name__)
-            return {"ok": False, "error": {"code": "INTERNAL_ERROR",
-                                           "message": "내부 오류로 분석하지 못했습니다. 잠시 후 다시 시도하거나 관리자에게 알려 주세요."}}
+            result = {"ok": False, "error": {"code": "INTERNAL_ERROR",
+                                             "message": "내부 오류로 분석하지 못했습니다. 잠시 후 다시 시도하거나 관리자에게 알려 주세요."}}
+        code = "OK" if result.get("ok") else result.get("error", {}).get("code", "ERROR")
+        _log.info("call=%s %s result=%s ms=%d", fn.__name__, _log_fields(fn.__name__, args, kwargs), code,
+                  (time.perf_counter() - t0) * 1000)
+        return result
     return wrapper
 
 
@@ -178,6 +223,8 @@ def _items(r: pd.Series) -> list[dict]:
             "population_n": _py(r[f"n_{key}"]),
             "is_sample": False,
             "source": ITEM_SOURCES[key],
+            **({"detail": {"resident_worker_pop": _py(r["raw_demand"]), "floating_pop": _py(r["raw_floating"])}}
+               if key == "demand" else {}),
         })
     return out
 
@@ -210,6 +257,7 @@ def _indicators(r: pd.Series) -> dict:
     yearly = data.sales_yearly()
     ys = yearly[(yearly["area_code"] == r["area_code"]) & (yearly["industry"] == r["industry"])]
     return {
+        "floating_pop": _py(r["raw_floating"]),
         "similar_stores_avg": sim,
         "franchise_stores_avg": fr,
         "franchise_share": round(fr / sim, 4) if sim and fr is not None else None,
@@ -370,7 +418,7 @@ CHECKLIST_COMMON = [
     "등기부등본으로 근저당·가압류 등 권리관계를 확인하세요.",
     "같은 건물 내 동일 업종 입점 제한(독점) 조항이 있는지 확인하세요.",
     "상가건물 임대차보호법 적용 여부와 계약갱신요구권 행사 가능 기간을 확인하세요.",
-    "유동인구는 이 데이터에 포함되지 않았습니다. 요일·시간대별로 현장에서 직접 확인하세요.",
+    "유동인구는 분기 평균 추정치만 반영했습니다. 요일·시간대별 실제 흐름은 현장에서 직접 확인하세요.",
 ]
 CHECKLIST_INDUSTRY = {
     "커피-음료": ["좌석 수 대비 테이크아웃 비중과 피크 시간대 회전율을 현장에서 확인하세요."],
@@ -427,7 +475,7 @@ def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experien
             + "와(과) 같은 값입니다. 매출 수치는 이웃 배후지와 함께 추정된 값으로 보세요.",
             shared_with=[x["code"] for x in twins])
     if r["status_cost"] == STATUS_MISSING:
-        add("확인", "비용", f"{r['gu_name']}에는 한국부동산원 집합상가 임대료 조사 상권이 없어 비용 점수를 중립 50점으로 두었습니다.")
+        add("확인", "비용", f"{r['gu_name']}에는 한국부동산원 소규모 상가 임대료 조사 상권이 없어 비용 점수를 중립 50점으로 두었습니다.")
     if budget_check and budget_check.get("status") == "부담 큼":
         add("주의", "예산", budget_check["message"] + f" (기준 {C.RENT_BUDGET_SHARE_HIGH*100:g}% 초과)",
             rent_share_of_budget=budget_check["rent_share_of_budget"])
@@ -505,7 +553,8 @@ def data_status() -> dict:
             })
     items = [{"key": k, "label": v["label"], "weight": v["weight"],
               "direction": "높을수록 좋음" if v["higher_better"] else "낮을수록 좋음",
-              "desc": RAW_DESC[k][0], "data_type": "실데이터", "source": ITEM_SOURCES[k]} for k, v in C.ITEMS.items()]
+              "desc": RAW_DESC[k][0] + (" + 유동인구. 두 값의 백분위를 평균해 다시 순위화" if k == "demand" else ""),
+              "data_type": "실데이터", "source": ITEM_SOURCES[k]} for k, v in C.ITEMS.items()]
     return {
         "ok": True,
         "build_version": m["build_version"], "base_year": m["base_year"],

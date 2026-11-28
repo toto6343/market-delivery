@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# 워크플로는 저장소를 읽기만 한다 (토큰 권한 최소화)
+permissions:
+  contents: read
+
 jobs:
   pytest:
     strategy:
@@ -12,9 +16,25 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
       - name: Install dependencies (uv.lock 고정)
         run: uv sync --locked
       - name: Run tests (원본 데이터 없이 data/build만 사용)
         run: uv run python -m pytest -v
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+      - name: Check requirements.txt matches uv.lock
+        run: |
+          uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o /tmp/req.txt
+          diff <(grep -v '^#' requirements.txt) <(grep -v '^#' /tmp/req.txt)
+      - name: Known vulnerability scan (실행용 의존성)
+        run: uvx pip-audit -r requirements.txt --progress-spinner off

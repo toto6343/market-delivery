@@ -21,7 +21,7 @@ SCENARIOS = [
      "input": {"gu": "마포구", "industry": "카페", "budget_manwon": 3000, "experience": "1년 미만"}},
     {"id": "S2", "title": "강남구 편의점, 예산 8,000만원, 경험 1~3년",
      "input": {"gu": "강남구", "industry": "편의점", "budget_manwon": 8000, "experience": "1~3년"}},
-    {"id": "S3", "title": "성동구 치킨, 예산 4,000만원, 경험 없음 (임대료 데이터 없음 → 비용 중립 50)",
+    {"id": "S3", "title": "성동구 치킨, 예산 4,000만원, 경험 없음 (소규모 상가 임대료: 뚝섬·왕십리 평균)",
      "input": {"gu": "성동구", "industry": "치킨", "budget_manwon": 4000, "experience": "없음"}},
     {"id": "S4", "title": "강남구 카페, 사용자가 지정한 3곳 비교(상·중·하위), 예산 6,000만원",
      "input": {"gu": "강남구", "industry": "카페", "budget_manwon": 6000, "area_codes": [3110991, 3110950, 3110962]}},

@@ -45,7 +45,7 @@ def meta() -> dict:
 REQUIRED = {
     "areas": {"area_code", "area_name", "gu_name", "dong_name"},
     "metrics": {"area_code", "industry", "resident_pop", "worker_pop", "similar_avg", "sales_amt_year",
-                "sales_amt_from", "close_2y", "similar_avg_2y", "store_q_count_2y"},
+                "sales_amt_from", "close_2y", "similar_avg_2y", "store_q_count_2y", "floating_pop"},
     "sales_yearly": {"area_code", "industry", "year", "sales_amt"},
     "rent_gu": {"gu_name", "rent_2025_avg"},
     "rent_areas": {"rent_area", "gu_name"},

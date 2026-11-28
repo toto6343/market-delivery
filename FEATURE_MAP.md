@@ -22,7 +22,7 @@
 | 원칙 | 구현 | 검증 | 상태 |
 |---|---|---|---|
 | 숫자는 코드가 계산 | 점수·순위·판정·메모 모두 `core`에서 계산 | 전체 시나리오 | 완료 |
-| LLM은 해석만, 없는 수치 금지 | `core/llm.py`: 리포트에 없는 숫자가 나오면 해석을 버림 | `test_llm_number_guard`, `test_llm_interpret_flow_with_fake_provider`, OpenAI 실제 호출 1회 | 완료 (OpenAI 실제 확인, Anthropic은 실제 호출 미확인) |
+| LLM은 해석만, 없는 수치 금지 | `core/llm.py`: 리포트에 없는 숫자가 나오면 해석을 버림 | `test_llm_number_guard`, `tests/test_llm.py`(Anthropic·OpenAI 가짜 클라이언트로 호출 코드 실행), OpenAI 실제 호출 1회 | 완료 (OpenAI 실제 확인, Anthropic은 실제 호출 미확인) |
 | 모델·키 교체 가능 | `LLM_PROVIDER`(anthropic/openai), `LLM_MODEL`, `LLM_API_KEY` 환경변수 | `test_llm_provider_inferred_from_key`, `test_llm_rejects_key_provider_mismatch_before_any_call` | 완료 |
 | 점수는 상대 순위라고 명시 | `config.DISCLAIMER` → 리포트·화면·MCP 응답 `meta` | `test_full_report_twice_identical_and_json`, `test_run_success_matches_core` | 완료 |
 | 같은 입력이면 같은 결과 | 난수 없음, 정렬 기준 고정, 반올림 고정 | `test_scenario_twice_identical_and_matches_expected` (캐시를 비운 뒤 재계산까지 비교) | 완료 |
@@ -31,9 +31,20 @@
 | 샘플 데이터 플래그 | 항목별 `is_sample` (현재 샘플 항목 없음), 화면 경고 | 화면 함수 `_notice` | 완료 (해당 항목 없음) |
 | 지원하지 않는 조합은 명확히 거절 | `UNSUPPORTED_REGION` / `UNSUPPORTED_INDUSTRY` | 시나리오 S5, `test_mcp_unsupported_region_is_clear_error` | 완료 |
 | 같은 추정매출을 공유하는 배후지 처리 | 자동 선정에서 한 곳만, 직접 지정 시 경고 | 시나리오 S6, `test_shared_sales_twins_*` | 완료 |
+| 가중치·판정 기준 근거 | `scripts/analyze_weights.py` → `docs/weights_analysis.md` (±5 민감도, 총점 분포) | 생성 문서 | 완료 |
+| AI 해석 재현성 | `core/llm.py` 프로세스 내 캐시(같은 리포트 → 같은 해석, 호출 한도 미사용), "참고용" 안내 | `tests/test_llm.py` | 완료 |
 | 소표본·극단값 완화 | 안정성 2년치(2024~2025), 성장성은 기준연도 매출 하위 10% 미만 제외 | 시나리오 기대값, 화면 "데이터 현황" 탭 | 완료 |
 | 예상 못한 오류도 JSON으로 | 공개 함수 공통 `_safe` → `INTERNAL_ERROR`(내부 경로 숨김) | `test_unexpected_error_returns_internal_error` | 완료 |
 | 잘못된 데이터로 시작하지 않음 | `core.validate_data()`를 앱·MCP 서버 시작 시 호출 | `test_data_validation_passes` | 완료 |
+
+## 2-2. 화면·운영
+
+| 항목 | 구현 | 검증 | 상태 |
+|---|---|---|---|
+| 점수 시각화 | 후보별 6개 항목 막대그래프(HTML, 밝은/어두운 테마), 점수 표 색 구분(50점 중립, 높음 파랑·낮음 주황) | `test_run_success_matches_core`, `test_score_cell_colors`, 브라우저 확인 | 완료 |
+| AI 해석 2단계 표시 | 분석 결과를 먼저 보여 주고 AI 해석은 이어서 채움(진행 문구 표시) | `test_run_shows_llm_placeholder_then_llm_step_reports_status` | 완료 |
+| 호출 로그 | 공개 함수마다 한 줄 로그(예산은 구간만) | 수동 확인 | 완료 |
+| 상태 확인 | MCP HTTP `GET /health` (토큰 예외 경로) | `test_health_is_public_but_mcp_still_needs_token` | 완료 |
 
 ## 2-1. 보안
 
@@ -41,6 +52,10 @@
 |---|---|---|---|
 | MCP HTTP 외부 공개 보호 | 외부 주소는 허용 호스트 + Bearer 토큰 필수, 없으면 시작 거부 | `test_http_refuses_public_bind_without_allowed_hosts_and_token`, `test_http_bearer_token_required_when_set` | 완료 |
 | LLM 비용 남용 방지 | `LLM_ENABLED` 기본 꺼짐, 시간당 호출 한도, 응답 길이 제한 | `test_llm_off_unless_enabled`, `test_llm_hourly_quota` | 완료 |
+| CI·의존성 | Actions 읽기 전용 권한, `pip-audit`, requirements↔lock 일치 검사, Dependabot | 로컬 `pip-audit`: 알려진 취약점 없음(2026-11-28) | 완료 (CI 실행은 push 후 확인) |
+| 화면 API 위조 방지 | 화면 이벤트 비공개, AI 해석은 서버 `gr.State`의 분석 결과로만 생성(브라우저가 보낸 값 무시) | `test_ui_events_not_callable_as_api`, `test_run_llm_ignores_missing_state` | 완료 |
+| MCP 입력 크기 | `area_codes` 스키마 2~3개 제한 | `test_mcp_schema_limits_area_codes` | 완료 |
+| LLM 호출 기록 | 제공자·모델·결과·캐시·시간만 로그(내용·키 없음) | 수동 확인 | 완료 |
 | 비밀 값 관리 | `.env`(저장소 제외), `.env.example`에는 이름만 | 저장소 검색(키 없음) | 완료 |
 | 공공데이터 이용 조건 표기 | `DATA_NOTES.md` 0절 | — | **확인 필요(사용자)** |
 
@@ -56,4 +71,4 @@
 
 ## 4. 하지 않은 것 (기획 범위 밖)
 
-전국 지원, 실시간 데이터, 지도 시각화, 유동인구, 실제 매물 시세, 사용자 계정·저장 기능.
+전국 지원, 실시간 데이터, 지도 시각화, 실제 매물 시세, 사용자 계정·저장 기능.

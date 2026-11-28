@@ -22,7 +22,7 @@ RAW_DESC = {
     "competition": ("수요 1,000명당 유사업종 점포 수", "개"),
     "sales": ("점포당 분기 평균 추정매출", "원"),
     "stability": ("연평균 폐업 비율 (2024~2025년 폐업 점포 ÷ 2 ÷ 평균 유사업종 점포)", "비율"),
-    "cost": ("집합상가 월 임대료 (자치구 평균, 2025년)", "천원/㎡"),
+    "cost": ("소규모 상가 월 임대료 (자치구 평균, 2025년)", "천원/㎡"),
     "growth": ("2023년 대비 2025년 추정매출 증감률", "비율"),
 }
 SMALL_SAMPLE_ITEMS = ("competition", "sales", "stability")
@@ -68,8 +68,13 @@ def score_table(industry: str) -> pd.DataFrame:
 
     t = m[["area_code", "area_name", "gu_name", "dong_name", "industry"]].copy()
     total = pd.Series(0.0, index=m.index)
+    # 수요 = (상주+직장 백분위, 유동인구 백분위)의 평균을 다시 백분위로. 둘 중 하나만 있으면 그 값만 사용
+    fl = m["floating_pop"].where(m["floating_pop"] > 0)
+    demand_mix = pd.concat([_percentile(raw["demand"], True), _percentile(fl, True)], axis=1).mean(axis=1, skipna=True)
+    t["raw_floating"] = fl.round(1)
     for key, cfg in ITEMS.items():
-        pct = _percentile(raw[key], cfg["higher_better"])
+        src = demand_mix.where(raw["demand"].notna() | fl.notna()) if key == "demand" else raw[key]
+        pct = _percentile(src, cfg["higher_better"])
         status = np.where(pct.isna(), STATUS_MISSING,
                           np.where(small & (key in SMALL_SAMPLE_ITEMS), STATUS_SMALL, STATUS_OK))
         score = pct.fillna(NEUTRAL_SCORE)

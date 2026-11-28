@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import os
 import sys
 from typing import Annotated, Any, Literal
@@ -58,7 +59,7 @@ def analyze_region(area_code: AreaCode, industry: Industry, budget_manwon: Budge
 
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
 def compare_regions(industry: Industry, gu: Gu | None = None, budget_manwon: Budget = None,
-                    area_codes: Annotated[list[int] | None, Field(description="직접 비교할 배후지 코드 2~3개. 생략하면 gu 안의 총점 상위 곳을 고름")] = None,
+                    area_codes: Annotated[list[int] | None, Field(min_length=2, max_length=3, description="직접 비교할 배후지 코드 2~3개. 생략하면 gu 안의 총점 상위 곳을 고름")] = None,
                     top_n: Annotated[int, Field(ge=2, le=3, description="자동 선정 시 후보 수(2~3)")] = 3,
                     area_m2: AreaM2 = None) -> dict[str, Any]:
     """후보 상권 2~3곳을 비교합니다. area_codes를 주면 그 곳들을, 없으면 gu 안에서 총점 상위 top_n곳을 비교합니다."""
@@ -76,7 +77,7 @@ def get_risk_notes(area_code: AreaCode, industry: Industry, budget_manwon: Budge
 def create_report(gu: Gu, industry: Industry,
                   budget_manwon: Annotated[float, Field(description="창업 예산(만원)")],
                   experience: Experience = None,
-                  area_codes: Annotated[list[int] | None, Field(description="직접 비교할 배후지 코드 2~3개(선택)")] = None,
+                  area_codes: Annotated[list[int] | None, Field(min_length=2, max_length=3, description="직접 비교할 배후지 코드 2~3개(선택)")] = None,
                   area_m2: AreaM2 = None) -> dict[str, Any]:
     """후보 비교·점수·추천/비추천·근거·계약 전 확인할 점을 담은 Markdown 리포트를 만듭니다(LLM 없이 템플릿으로 생성).
     report_markdown 필드를 그대로 보여 주면 됩니다."""
@@ -84,6 +85,18 @@ def create_report(gu: Gu, industry: Industry,
 
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+PUBLIC_PATHS = {"/health"}  # 토큰 없이 열어 두는 경로 (배포 플랫폼의 상태 확인용, 민감 정보 없음)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health(request):
+    from starlette.responses import JSONResponse
+
+    try:
+        info = core.validate_data()
+        return JSONResponse({"status": "ok", "build_version": info["build_version"], "core_version": C.CORE_VERSION})
+    except core.DataError:
+        return JSONResponse({"status": "error"}, status_code=503)
 
 
 class BearerTokenMiddleware:
@@ -93,7 +106,7 @@ class BearerTokenMiddleware:
         self.app, self.token = app, token.encode()
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http":
+        if scope["type"] == "http" and scope.get("path") not in PUBLIC_PATHS:
             auth = dict(scope.get("headers") or []).get(b"authorization", b"")
             if not hmac.compare_digest(auth, b"Bearer " + self.token):
                 await send({"type": "http.response.start", "status": 401,
@@ -124,6 +137,9 @@ def http_app(host: str, env: dict | None = None):
 
 
 def main() -> None:
+    # 로그는 stderr로만 (stdio 방식에서 stdout은 MCP 통신 채널)
+    logging.basicConfig(stream=sys.stderr, level=os.environ.get("LOG_LEVEL", "INFO"),
+                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
     try:
         core.validate_data()
     except core.DataError as e:

@@ -20,8 +20,12 @@ SCENARIOS = json.loads((ROOT / "scenarios.json").read_text(encoding="utf-8"))["s
 @pytest.fixture(autouse=True)
 def no_network_no_llm(monkeypatch):
     """core는 네트워크 없이 돌아야 한다. 소켓 연결을 막고 LLM 키를 지운다."""
-    def blocked(*a, **k):
-        raise AssertionError("core가 네트워크 연결을 시도했습니다")
+    real_connect = socket.socket.connect
+
+    def blocked(self, addr, *a, **k):  # 외부 연결만 막는다 (다른 테스트가 띄운 로컬 서버의 스레드는 허용)
+        if isinstance(addr, tuple) and addr[0] in ("127.0.0.1", "::1", "localhost"):
+            return real_connect(self, addr, *a, **k)
+        raise AssertionError(f"외부 네트워크 연결 시도: {addr}")
     monkeypatch.setattr(socket.socket, "connect", blocked)
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.setattr(llm, "_load_dotenv", lambda: None)
@@ -52,9 +56,20 @@ def test_weights_sum_100():
 
 
 def test_missing_rent_is_neutral_50_with_flag():
-    r = core.analyze_region(3110131, "치킨")  # 성동구: 집합상가 임대료 조사 상권 없음
-    cost = next(it for it in r["items"] if it["key"] == "cost")
-    assert cost["score"] == 50.0 and cost["status"] == "데이터 없음" and cost["raw_value"] is None
+    # 도봉구: 소규모 상가 임대료 조사 상권 없음 (지원 지역은 아니지만 점수 비교 집단에는 포함)
+    t = score_table("치킨전문점")
+    dobong = t[t["gu_name"] == "도봉구"]
+    assert len(dobong) > 0
+    assert (dobong["score_cost"] == 50.0).all() and (dobong["status_cost"] == "데이터 없음").all()
+    assert dobong["raw_cost"].isna().all()
+
+
+def test_supported_gu_have_rent_and_floating():
+    for code in (3110131, 3110579, 3110991):   # 성동·마포·강남
+        r = core.analyze_region(code, "치킨")
+        items = {it["key"]: it for it in r["items"]}
+        assert items["cost"]["status"] == "정상"
+        assert items["demand"]["detail"]["floating_pop"] > 0
 
 
 def test_scores_in_range_and_items_complete():
@@ -142,7 +157,7 @@ def test_unexpected_error_returns_internal_error(monkeypatch):
 
 def test_data_validation_passes():
     info = core.validate_data()
-    assert info["area_count"] == 1071 and info["build_version"] == "2"
+    assert info["area_count"] == 1071 and info["build_version"] == "3"
 
 
 def test_llm_base_url_ignores_other_programs_env(monkeypatch):
@@ -188,9 +203,13 @@ def test_llm_openai_ignores_other_programs_env(monkeypatch):
 def test_llm_interpret_flow_with_fake_provider(monkeypatch):
     _llm_env(monkeypatch, LLM_API_KEY="sk-proj-dummy", LLM_MODEL="m", LLM_MAX_CALLS_PER_HOUR="5")
     llm._calls.clear()
+    llm.clear_cache()
     monkeypatch.setattr(llm, "_call_openai", lambda k, m, p: ("총점 72.8점으로 가장 높습니다.", None))
     r = llm.interpret("총점 72.8", {})
-    assert r == {"used": True, "status": "정상", "text": "총점 72.8점으로 가장 높습니다.", "provider": "openai", "model": "m"}
+    assert {k: r[k] for k in ("used", "status", "text", "provider", "model", "cached")} == \
+        {"used": True, "status": "정상", "text": "총점 72.8점으로 가장 높습니다.", "provider": "openai", "model": "m",
+         "cached": False}
     monkeypatch.setattr(llm, "_call_openai", lambda k, m, p: ("성공 확률 85%입니다.", None))
-    assert llm.interpret("총점 72.8", {})["used"] is False   # 리포트에 없는 숫자 → 폐기
+    assert llm.interpret("총점 99.9", {})["used"] is False   # 리포트에 없는 숫자 → 폐기
     llm._calls.clear()
+    llm.clear_cache()

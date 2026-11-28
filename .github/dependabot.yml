@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # 실행용 의존성 (requirements.txt). 업데이트 PR이 오면 uv.lock도 함께 갱신해야 한다(README 참고)
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

@@ -10,14 +10,20 @@
                              ANTHROPIC_BASE_URL·OPENAI_BASE_URL·OPENAI_API_KEY 등 다른 프로그램의 환경변수는
                              일부러 무시한다: 키가 의도하지 않은 주소로 가지 않게 하기 위함
 LLM이 리포트에 없는 숫자를 쓰면 해석 문장을 버리고 템플릿 리포트만 남긴다.
+
+같은 리포트(제공자·모델·프롬프트 포함)에는 같은 해석을 돌려주도록 프로세스 안에서 캐시한다.
+캐시가 맞으면 API를 다시 부르지 않고 호출 한도도 쓰지 않는다. 프로세스를 다시 시작하면 캐시는 비워지며,
+그때는 모델 응답 특성상 문장이 달라질 수 있다(점수·순위·판정은 항상 같다).
 """
 from __future__ import annotations
 
+import hashlib
+import logging
 import os
 import re
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 
 PROVIDERS = {
     "anthropic": {"base_url": "https://api.anthropic.com", "default_model": "claude-opus-5-5", "package": "anthropic"},
@@ -25,6 +31,9 @@ PROVIDERS = {
 }
 DEFAULT_BASE_URL = PROVIDERS["anthropic"]["base_url"]
 MAX_OUTPUT_TOKENS = 1000
+_log = logging.getLogger("sangwon.llm")
+CACHE_MAX_ENTRIES = 256
+AI_NOTICE = "AI 해석은 참고용입니다. 점수·순위·판정은 코드가 계산하며, 해석 문장은 서버를 다시 시작하면 달라질 수 있습니다."
 # Anthropic: 서버측 거절 대비 fallback을 지원하는 모델
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1", "claude-sonnet-5-5"}
 
@@ -146,8 +155,23 @@ def numbers_not_in(text: str, source: str) -> list[str]:
     return sorted({n for n in _NUM.findall(text) if n.replace(",", "") not in src})
 
 
-def _result(used: bool, status: str, text: str | None = None) -> dict:
-    return {"used": used, "status": status, "text": text, "provider": provider(), "model": model_name()}
+def _result(used: bool, status: str, text: str | None = None, cached: bool = False) -> dict:
+    return {"used": used, "status": status, "text": text, "provider": provider(), "model": model_name(),
+            "cached": cached, "notice": AI_NOTICE}
+
+
+_cache: OrderedDict[str, str] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def _cache_key(report_md: str) -> str:
+    raw = "\x1f".join([provider() or "", model_name() or "", base_url(), SYSTEM_PROMPT, report_md])
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def clear_cache() -> None:
+    with _cache_lock:
+        _cache.clear()
 
 
 def _call_anthropic(key: str, model: str, prompt: str) -> tuple[str | None, str | None]:
@@ -195,9 +219,25 @@ def _call_openai(key: str, model: str, prompt: str) -> tuple[str | None, str | N
 
 
 def interpret(report_md: str, comparison: dict) -> dict:
+    """해석을 만들고, 호출마다 한 줄 로그를 남긴다(제공자·모델·결과·캐시·시간). 리포트·해석 내용과 키는 남기지 않는다."""
+    t0 = time.perf_counter()
+    r = _interpret(report_md, comparison)
+    _log.info("llm provider=%s model=%s used=%s cached=%s status=%s ms=%d", r.get("provider"), r.get("model"),
+              r["used"], r.get("cached", False), r["status"].split(":")[0], (time.perf_counter() - t0) * 1000)
+    return r
+
+
+def _interpret(report_md: str, comparison: dict) -> dict:
     problem = config_problem()
     if problem:
         return _result(False, problem)
+    key = _cache_key(report_md)
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit is not None:
+            _cache.move_to_end(key)
+    if hit is not None:
+        return _result(True, "정상 (캐시)", hit, cached=True)
     if not _take_quota():
         return _result(False, "시간당 LLM 호출 한도 초과")
     prompt = f"다음 리포트를 해석해 주세요.\n\n{report_md}"
@@ -210,4 +250,8 @@ def interpret(report_md: str, comparison: dict) -> dict:
     bad = numbers_not_in(text, report_md)
     if bad:
         return _result(False, f"리포트에 없는 숫자 포함으로 폐기: {', '.join(bad[:5])}")
+    with _cache_lock:  # 숫자 검사를 통과한 해석만 캐시
+        _cache[key] = text
+        while len(_cache) > CACHE_MAX_ENTRIES:
+            _cache.popitem(last=False)
     return _result(True, "정상", text)

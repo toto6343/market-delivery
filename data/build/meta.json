@@ -1,5 +1,5 @@
 {
-  "build_version": "2",
+  "build_version": "3",
   "base_year": 2025,
   "growth_from_year": 2023,
   "stability_years": [
@@ -16,6 +16,13 @@
   "area_count": 1071,
   "sources": [
     {
+      "file": "서울시 상권분석서비스(길단위인구-상권배후지).csv",
+      "kind": "길단위인구(유동인구)",
+      "encoding": "cp949",
+      "rows_used": 23978,
+      "sha256": "eb6c6d832eb8967d7aa4343ee75a8832038f54070294adbde2605112efa015d1"
+    },
+    {
       "file": "소상공인시장진흥공단_상가(상권)정보_서울_202609.csv",
       "kind": "상가정보(서울)",
       "encoding": "utf-8-sig",
@@ -28,6 +35,13 @@
       "encoding": "cp949",
       "rows_used": 23980,
       "sha256": "526f8f4001a04c413f0c47ef8656a9b81d9472ed9e866ab55a5bd9140f0d1a61"
+    },
+    {
+      "file": "임대동향 지역별 임대료(2024년3분기~)_소규모 상가.csv",
+      "kind": "임대료(소규모 상가)",
+      "encoding": "cp949",
+      "rows_used": 59,
+      "sha256": "2e28748fa2c4f64b56ea5e18b7c20d5a5d0cf6ffe9ea8a7fa2efb2955edade2d"
     },
     {
       "file": "임대동향 지역별 임대료(2024년3분기~)_집합 상가.csv",

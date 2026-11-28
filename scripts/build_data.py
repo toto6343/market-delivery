@@ -21,7 +21,7 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "build"
 MAPPING = Path(__file__).resolve().parent / "rent_area_mapping.csv"
 
-BUILD_VERSION = "2"
+BUILD_VERSION = "3"
 BASE_YEAR = 2025          # 점수 기준 연도 (매출·점포 최신 연도)
 GROWTH_FROM_YEAR = 2023   # 성장성 비교 기준 연도
 STABILITY_YEARS = (2024, 2025)  # 안정성(폐업 비율)은 2년치를 합쳐 표본을 늘린다
@@ -52,6 +52,7 @@ STORE_COLS = {
 POP_COLS = {
     "resident": {0: ("quarter", "기준_년분기_코드"), 3: ("area_code", "상권배후지_코드"), 5: ("pop", "총_상주인구_수")},
     "worker": {0: ("quarter", "기준_년분기_코드"), 3: ("area_code", "상권배후지_코드"), 5: ("pop", "총_직장_인구_수")},
+    "floating": {0: ("quarter", "기준_년분기_코드"), 3: ("area_code", "상권배후지_코드"), 5: ("pop", "총_유동인구_수")},
 }
 
 
@@ -78,12 +79,19 @@ def classify(path: Path, enc: str) -> str | None:
         return "resident"
     if "총_직장_인구_수" in h:
         return "worker"
+    if "총_유동인구_수" in h:
+        return "floating"
     if len(header) == 55 and header[7] in ("당월_매출_금액", "thsmon_selng_amt"):
         return "sales"
     if len(header) == 14 and header[7] in ("점포_수", "stor_co"):
         return "store"
     if header[:2] == ["No", "지역"] and "임대료" in first:
-        return "rent"
+        # 두 임대료 파일은 헤더가 같아서 파일명으로 구분한다(이 두 파일은 이름이 깨지지 않음)
+        if "소규모" in path.name:
+            return "rent_small"
+        if "집합" in path.name:
+            return "rent_collective"
+        raise SystemExit(f"임대료 파일 유형(소규모/집합)을 파일명으로 알 수 없습니다: {path.name}")
     if "상가업소번호" in h:
         return "shop_seoul" if "서울특별시" in first else "shop_other"
     return None
@@ -177,7 +185,7 @@ def main() -> None:
         if kind in (None, "shop_other"):
             continue
         files.setdefault(kind, []).append((p, enc))
-    for k in ("resident", "worker", "sales", "store", "rent", "shop_seoul"):
+    for k in ("resident", "worker", "floating", "sales", "store", "rent_small", "rent_collective", "shop_seoul"):
         if k not in files:
             raise SystemExit(f"필요한 원본이 없습니다: {k}")
 
@@ -208,10 +216,11 @@ def main() -> None:
 
     # 인구
     pops = {}
-    for kind in ("resident", "worker"):
+    pop_label = {"resident": "상주인구", "worker": "직장인구", "floating": "길단위인구(유동인구)"}
+    for kind in ("resident", "worker", "floating"):
         (p, enc), = files[kind]
         d = read_positional(p, enc, POP_COLS[kind])
-        sources.append((p, enc, "상주인구" if kind == "resident" else "직장인구", len(d)))
+        sources.append((p, enc, pop_label[kind], len(d)))
         d = d[d["quarter"] // 10 == BASE_YEAR]
         pops[kind] = d.groupby("area_code")["pop"].mean().rename(f"{kind}_pop")
 
@@ -249,6 +258,7 @@ def main() -> None:
              .merge(shops, how="left", on=["area_code", "industry"]))
     m["resident_pop"] = m["area_code"].map(pops["resident"]).round(1)
     m["worker_pop"] = m["area_code"].map(pops["worker"]).round(1)
+    m["floating_pop"] = m["area_code"].map(pops["floating"]).round(1)
     m["shops_202609"] = m["shops_202609"].fillna(0).astype("int64")
     m = m.sort_values(["industry", "area_code"]).reset_index(drop=True)
 
@@ -258,15 +268,20 @@ def main() -> None:
         .sort_values(["industry", "area_code", "year"]).reset_index(drop=True)
 
     # 임대료
-    (rp, renc), = files["rent"]
-    rent_areas = parse_rent(rp, renc)
-    sources.append((rp, renc, "임대료(집합상가)", len(rent_areas)))
-    rent_gu = rent_areas.groupby("gu_name").agg(
-        rent_2025_avg=("rent_2025_avg", "mean"), rent_latest=("rent_latest", "mean"),
-        rent_area_count=("rent_area", "size"),
-        rent_areas=("rent_area", lambda s: ", ".join(sorted(s)))).reset_index()
-    rent_gu["rent_2025_avg"] = rent_gu["rent_2025_avg"].round(2)
-    rent_gu["rent_latest"] = rent_gu["rent_latest"].round(2)
+    # 임대료: 소규모 상가(점수용) + 집합상가(참고용)
+    rent_frames, rent_gus = [], []
+    for kind, rtype, label in (("rent_small", "소규모", "임대료(소규모 상가)"), ("rent_collective", "집합", "임대료(집합상가)")):
+        (rp, renc), = files[kind]
+        ra = parse_rent(rp, renc).assign(rent_type=rtype)
+        sources.append((rp, renc, label, len(ra)))
+        rent_frames.append(ra)
+        col = "rent_2025_avg" if rtype == "소규모" else "rent_collective_2025_avg"
+        g = ra.groupby("gu_name").agg(**{col: ("rent_2025_avg", "mean"),
+                                         f"{col}_areas": ("rent_area", lambda x: ", ".join(sorted(x)))})
+        g[col] = g[col].round(2)
+        rent_gus.append(g)
+    rent_areas = pd.concat(rent_frames, ignore_index=True).sort_values(["rent_type", "gu_name", "rent_area"])         .reset_index(drop=True)
+    rent_gu = rent_gus[0].join(rent_gus[1], how="outer").reset_index().sort_values("gu_name").reset_index(drop=True)
 
     areas.to_parquet(OUT / "areas.parquet", index=False)
     m.to_parquet(OUT / "metrics.parquet", index=False)

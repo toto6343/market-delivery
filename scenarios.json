@@ -17,14 +17,14 @@
             "compare_rank": 1,
             "code": 3110579,
             "name": "마포역 4번",
-            "total": 75.6,
+            "total": 63.8,
             "verdict": "추천",
             "scores": {
-              "demand": 43.1,
+              "demand": 25.5,
               "competition": 54.5,
               "sales": 97.6,
               "stability": 95.7,
-              "cost": 87.2,
+              "cost": 32.1,
               "growth": 91.3
             },
             "statuses": {
@@ -42,14 +42,14 @@
             "compare_rank": 2,
             "code": 3110577,
             "name": "용강동주민센터",
-            "total": 66.7,
-            "verdict": "추천",
+            "total": 56.3,
+            "verdict": "조건부",
             "scores": {
-              "demand": 82.8,
+              "demand": 72.1,
               "competition": 35.3,
               "sales": 79.8,
               "stability": 69.4,
-              "cost": 87.2,
+              "cost": 32.1,
               "growth": 36.2
             },
             "statuses": {
@@ -65,17 +65,17 @@
           },
           {
             "compare_rank": 3,
-            "code": 3110545,
-            "name": "마포구청역 1번",
-            "total": 62.2,
-            "verdict": "추천",
+            "code": 3110566,
+            "name": "경의선책거리",
+            "total": 53.5,
+            "verdict": "조건부",
             "scores": {
-              "demand": 64.1,
-              "competition": 69.2,
-              "sales": 63.2,
-              "stability": 39.1,
-              "cost": 87.2,
-              "growth": 39.4
+              "demand": 74.0,
+              "competition": 0.8,
+              "sales": 92.7,
+              "stability": 50.6,
+              "cost": 32.1,
+              "growth": 76.0
             },
             "statuses": {
               "demand": "정상",
@@ -86,10 +86,10 @@
               "growth": "정상"
             },
             "budget_status": "부담 큼",
-            "risk_count": 3
+            "risk_count": 5
           }
         ],
-        "report_sha256": "730c8e9ac8503d9e9ff27666b58eff2d725c3c277d6941d5b4aef757dc522e60"
+        "report_sha256": "39406c283b107adc84263a16aa6e685685208546e654ae26b7b8a114ba1153d6"
       }
     },
     {
@@ -106,17 +106,17 @@
         "candidates": [
           {
             "compare_rank": 1,
-            "code": 3110991,
-            "name": "삼성중앙역 5번",
-            "total": 71.7,
+            "code": 3110996,
+            "name": "대치2동주민센터",
+            "total": 65.3,
             "verdict": "추천",
             "scores": {
-              "demand": 99.9,
-              "competition": 97.1,
-              "sales": 65.4,
-              "stability": 82.8,
-              "cost": 13.4,
-              "growth": 48.0
+              "demand": 83.6,
+              "competition": 82.4,
+              "sales": 92.8,
+              "stability": 60.2,
+              "cost": 8.3,
+              "growth": 32.5
             },
             "statuses": {
               "demand": "정상",
@@ -127,21 +127,21 @@
               "growth": "정상"
             },
             "budget_status": "부담 큼",
-            "risk_count": 3
+            "risk_count": 4
           },
           {
             "compare_rank": 2,
-            "code": 3110974,
-            "name": "언주중학교",
-            "total": 68.5,
+            "code": 3110992,
+            "name": "도곡초등학교",
+            "total": 64.8,
             "verdict": "추천",
             "scores": {
-              "demand": 78.2,
-              "competition": 80.6,
-              "sales": 73.2,
-              "stability": 95.2,
-              "cost": 13.4,
-              "growth": 58.0
+              "demand": 98.2,
+              "competition": 25.9,
+              "sales": 97.2,
+              "stability": 64.3,
+              "cost": 8.3,
+              "growth": 96.5
             },
             "statuses": {
               "demand": "정상",
@@ -156,17 +156,17 @@
           },
           {
             "compare_rank": 3,
-            "code": 3110996,
-            "name": "대치2동주민센터",
-            "total": 67.9,
+            "code": 3110974,
+            "name": "언주중학교",
+            "total": 63.9,
             "verdict": "추천",
             "scores": {
-              "demand": 93.0,
-              "competition": 82.4,
-              "sales": 92.8,
-              "stability": 60.2,
-              "cost": 13.4,
-              "growth": 32.5
+              "demand": 59.2,
+              "competition": 80.6,
+              "sales": 73.2,
+              "stability": 95.2,
+              "cost": 8.3,
+              "growth": 58.0
             },
             "statuses": {
               "demand": "정상",
@@ -177,15 +177,15 @@
               "growth": "정상"
             },
             "budget_status": "부담 큼",
-            "risk_count": 4
+            "risk_count": 3
           }
         ],
-        "report_sha256": "7b70b91b11b8db255b521cab22ee9e89128f18897dea532454b84617ea119bff"
+        "report_sha256": "98140028ef470a41b1758ce1cb7c89ef5cd2ea871e7f11e9c11a2163fb3eb9a6"
       }
     },
     {
       "id": "S3",
-      "title": "성동구 치킨, 예산 4,000만원, 경험 없음 (임대료 데이터 없음 → 비용 중립 50)",
+      "title": "성동구 치킨, 예산 4,000만원, 경험 없음 (소규모 상가 임대료: 뚝섬·왕십리 평균)",
       "input": {
         "gu": "성동구",
         "industry": "치킨",
@@ -199,14 +199,14 @@
             "compare_rank": 1,
             "code": 3110131,
             "name": "성수동카페거리",
-            "total": 74.4,
+            "total": 71.1,
             "verdict": "추천",
             "scores": {
-              "demand": 79.1,
+              "demand": 72.7,
               "competition": 55.7,
               "sales": 91.8,
               "stability": 81.0,
-              "cost": 50.0,
+              "cost": 36.4,
               "growth": 94.7
             },
             "statuses": {
@@ -214,49 +214,24 @@
               "competition": "정상",
               "sales": "정상",
               "stability": "정상",
-              "cost": "데이터 없음",
+              "cost": "정상",
               "growth": "정상"
             },
-            "budget_status": "확인 불가",
+            "budget_status": "부담 큼",
             "risk_count": 2
           },
           {
             "compare_rank": 2,
-            "code": 3110116,
-            "name": "청계천박물관",
-            "total": 70.4,
-            "verdict": "추천",
-            "scores": {
-              "demand": 61.2,
-              "competition": 77.7,
-              "sales": 65.9,
-              "stability": 79.8,
-              "cost": 50.0,
-              "growth": 99.9
-            },
-            "statuses": {
-              "demand": "정상",
-              "competition": "정상",
-              "sales": "정상",
-              "stability": "정상",
-              "cost": "데이터 없음",
-              "growth": "정상"
-            },
-            "budget_status": "확인 불가",
-            "risk_count": 4
-          },
-          {
-            "compare_rank": 3,
             "code": 3110136,
             "name": "경수초등학교",
-            "total": 68.3,
+            "total": 67.1,
             "verdict": "추천",
             "scores": {
-              "demand": 88.9,
+              "demand": 93.1,
               "competition": 60.9,
               "sales": 52.6,
               "stability": 82.3,
-              "cost": 50.0,
+              "cost": 36.4,
               "growth": 79.6
             },
             "statuses": {
@@ -264,14 +239,39 @@
               "competition": "정상",
               "sales": "정상",
               "stability": "정상",
-              "cost": "데이터 없음",
+              "cost": "정상",
               "growth": "정상"
             },
-            "budget_status": "확인 불가",
+            "budget_status": "부담 큼",
             "risk_count": 2
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110137,
+            "name": "성수초등학교",
+            "total": 66.3,
+            "verdict": "추천",
+            "scores": {
+              "demand": 97.8,
+              "competition": 63.5,
+              "sales": 69.8,
+              "stability": 40.9,
+              "cost": 36.4,
+              "growth": 84.8
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 3
           }
         ],
-        "report_sha256": "0e732856da929415ad90302356aee5728d25b359dd6b2fa1b14e72f9fbcccc32"
+        "report_sha256": "b0328417e87ee4e1bc26c2bcb16136c69a300ad68ad31a1000af93e7fcd34942"
       }
     },
     {
@@ -294,14 +294,14 @@
             "compare_rank": 1,
             "code": 3110991,
             "name": "삼성중앙역 5번",
-            "total": 80.3,
+            "total": 71.1,
             "verdict": "추천",
             "scores": {
-              "demand": 99.9,
+              "demand": 57.8,
               "competition": 94.6,
               "sales": 93.6,
               "stability": 94.0,
-              "cost": 13.4,
+              "cost": 8.3,
               "growth": 66.0
             },
             "statuses": {
@@ -319,14 +319,14 @@
             "compare_rank": 2,
             "code": 3110950,
             "name": "논현역 7번",
-            "total": 57.7,
+            "total": 52.1,
             "verdict": "조건부",
             "scores": {
-              "demand": 69.7,
+              "demand": 45.6,
               "competition": 67.9,
               "sales": 98.3,
               "stability": 45.5,
-              "cost": 13.4,
+              "cost": 8.3,
               "growth": 17.1
             },
             "statuses": {
@@ -344,14 +344,14 @@
             "compare_rank": 3,
             "code": 3110962,
             "name": "도산공원북측",
-            "total": 38.7,
+            "total": 34.3,
             "verdict": "비추천",
             "scores": {
-              "demand": 46.4,
+              "demand": 28.2,
               "competition": 9.8,
               "sales": 77.9,
               "stability": 65.3,
-              "cost": 13.4,
+              "cost": 8.3,
               "growth": 0.9
             },
             "statuses": {
@@ -366,7 +366,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "274047d0d436738ae29b8d709989bbf90dc14fd3172638ab2fd4180760d9c3a9"
+        "report_sha256": "b1bf9eb86d6f59a238ab76fa892f61ecaa27b9cb5005e0df6860f140cce13345"
       }
     },
     {
@@ -384,14 +384,14 @@
             "compare_rank": 1,
             "code": 3110122,
             "name": "마장역 2번",
-            "total": 69.2,
+            "total": 65.3,
             "verdict": "추천",
             "scores": {
-              "demand": 34.0,
+              "demand": 24.6,
               "competition": 76.9,
               "sales": 89.6,
               "stability": 85.9,
-              "cost": 50.0,
+              "cost": 36.4,
               "growth": 87.5
             },
             "statuses": {
@@ -399,24 +399,24 @@
               "competition": "정상",
               "sales": "정상",
               "stability": "정상",
-              "cost": "데이터 없음",
+              "cost": "정상",
               "growth": "정상"
             },
-            "budget_status": "확인 불가",
+            "budget_status": "부담 큼",
             "risk_count": 2
           },
           {
             "compare_rank": 2,
             "code": 3110137,
             "name": "성수초등학교",
-            "total": 64.7,
+            "total": 62.7,
             "verdict": "추천",
             "scores": {
-              "demand": 97.6,
+              "demand": 97.8,
               "competition": 14.3,
               "sales": 81.1,
               "stability": 65.7,
-              "cost": 50.0,
+              "cost": 36.4,
               "growth": 87.7
             },
             "statuses": {
@@ -424,24 +424,24 @@
               "competition": "정상",
               "sales": "정상",
               "stability": "정상",
-              "cost": "데이터 없음",
+              "cost": "정상",
               "growth": "정상"
             },
-            "budget_status": "확인 불가",
+            "budget_status": "부담 큼",
             "risk_count": 2
           },
           {
             "compare_rank": 3,
             "code": 3110119,
             "name": "마장지하차도",
-            "total": 60.6,
-            "verdict": "추천",
+            "total": 58.7,
+            "verdict": "조건부",
             "scores": {
-              "demand": 18.4,
+              "demand": 19.1,
               "competition": 71.3,
               "sales": 66.2,
               "stability": 86.6,
-              "cost": 50.0,
+              "cost": 36.4,
               "growth": 89.7
             },
             "statuses": {
@@ -449,14 +449,14 @@
               "competition": "정상",
               "sales": "정상",
               "stability": "정상",
-              "cost": "데이터 없음",
+              "cost": "정상",
               "growth": "정상"
             },
-            "budget_status": "확인 불가",
+            "budget_status": "부담 큼",
             "risk_count": 1
           }
         ],
-        "report_sha256": "4742f25f7233507be025e4e5b82caec1ba8451e11925fb5cbcda09b8bc914b43"
+        "report_sha256": "c2ce3ea49ce8075dc5510b2027693a7bbb97e19e5882ff80b3daa314ef932b8d"
       }
     },
     {

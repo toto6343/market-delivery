@@ -33,13 +33,15 @@ uv run python app.py
 ```powershell
 uv run python mcp_server.py
 ```
-→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다. 주소와 포트는 `MCP_HOST`, `MCP_PORT` 환경변수로 바꿀 수 있습니다.
+→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다. 주소와 포트는 `MCP_HOST`, `MCP_PORT` 환경변수로 바꿀 수 있습니다. 상태 확인은 `GET /health`(토큰 없이 접근 가능, 데이터 버전만 응답)입니다.
 
 ```powershell
 uv run python -m pytest
 ```
 
-CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행합니다 (`.github/workflows/test.yml`).
+CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행하고, `requirements.txt`가 `uv.lock`과 일치하는지와 알려진 취약점(`pip-audit`)을 검사합니다 (`.github/workflows/test.yml`, 읽기 전용 권한, 액션은 커밋 해시로 고정). Dependabot이 매주 의존성·액션 업데이트를 확인합니다 (`.github/dependabot.yml`).
+
+로그: 화면과 MCP 서버는 호출마다 한 줄(함수, 지역, 업종, 예산 구간, 결과 코드, 걸린 시간)을 stderr에 남깁니다. 정확한 예산이나 자유 입력은 남기지 않습니다. 수준은 `LOG_LEVEL`(기본 INFO)로 바꿉니다.
 
 배포 플랫폼이 pip를 쓰는 경우를 위해 실행용 의존성을 `requirements.txt`로 내보내 두었습니다(빌드·테스트 도구 제외). 의존성을 바꾼 뒤에는 다시 내보냅니다.
 
@@ -78,7 +80,7 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 |---|---|---|
 | MCP stdio | 로컬 프로세스 간 통신만 | 해당 없음 |
 | MCP HTTP | `127.0.0.1`에서만 열림, SDK의 호스트 검사(DNS rebinding 방지) 켜짐 | `MCP_HOST`를 외부 주소로 바꾸면 `MCP_ALLOWED_HOSTS`와 `MCP_AUTH_TOKEN`이 **둘 다 있어야** 시작합니다. 요청마다 `Authorization: Bearer <토큰>`을 검사합니다 |
-| Gradio 화면 | `127.0.0.1`, `share` 링크 없음 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정) |
+| Gradio 화면 | `127.0.0.1`, `share` 링크 없음, 사용 통계 전송 끔. 화면 이벤트는 API로 열지 않음(`api_visibility="private"`). AI 해석은 서버에 보관한 분석 결과(`gr.State`)로만 생성 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정) |
 | LLM 해석 | **꺼짐** (`LLM_ENABLED=0`), 제공자 공식 API 주소로 고정 | 켜면 프로세스당 시간당 `LLM_MAX_CALLS_PER_HOUR`회(기본 20)로 제한, 응답 길이 1,000토큰 제한 |
 
 키와 토큰은 `.env`(저장소 제외)나 배포 플랫폼의 비밀 값에만 넣습니다. 변수 이름은 `.env.example`에 있습니다.
@@ -97,6 +99,7 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 | `LLM_MODEL` | Anthropic은 기본 `claude-opus-5-5`, OpenAI는 **필수** |
 
 - LLM 호출은 `core/llm.py` 한 파일에만 있습니다.
+- 같은 리포트에는 같은 해석을 돌려주도록 서버 프로세스 안에서 캐시합니다(다시 호출하지 않고 한도도 쓰지 않음). 서버를 다시 시작하면 문장이 달라질 수 있어 화면에 "참고용"이라고 표시합니다. 점수·순위·판정은 항상 같습니다.
 - API 주소는 제공자 공식 주소로 고정합니다. 다른 프로그램이 설정한 `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`는 읽지 않습니다.
 - 리포트에 없는 숫자가 들어간 해석은 자동으로 버립니다.
 - 키가 없어도 모든 기능이 동작합니다.
@@ -104,4 +107,4 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 
 ## 지원하지 않는 것
 
-전국 단위, 실시간 데이터, 지도 시각화, 유동인구, 실제 매물 시세(보증금·권리금)는 지원하지 않습니다.
+전국 단위, 실시간 데이터, 지도 시각화, 실제 매물 시세(보증금·권리금)는 지원하지 않습니다.

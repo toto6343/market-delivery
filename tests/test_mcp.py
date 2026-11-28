@@ -163,3 +163,31 @@ def test_http_bearer_token_required_when_set():
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def test_health_is_public_but_mcp_still_needs_token():
+    import httpx
+    port = _free_port()
+    proc = _start_http({"MCP_AUTH_TOKEN": "test-token-not-secret"}, port)
+    try:
+        _wait_port(port, proc)
+        h = httpx.get(f"http://127.0.0.1:{port}/health", timeout=30)
+        assert h.status_code == 200 and h.json()["status"] == "ok" and h.json()["build_version"] == "3"
+        r = httpx.post(f"http://127.0.0.1:{port}/mcp", json={}, timeout=30,
+                       headers={"accept": "application/json, text/event-stream"})
+        assert r.status_code == 401
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+
+def test_mcp_schema_limits_area_codes():
+    async def go():
+        async with Client(mcp_server.mcp) as c:
+            tools = {t.name: t for t in (await c.list_tools()).tools}
+            big = await c.call_tool("compare_regions", {"industry": "카페", "area_codes": list(range(3110001, 3110051))})
+            return tools, big
+    tools, big = _run(go())
+    schema = tools["compare_regions"].input_schema["properties"]["area_codes"]
+    assert "maxItems" in str(schema) and big.is_error

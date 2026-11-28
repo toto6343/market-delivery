@@ -4,8 +4,8 @@ from __future__ import annotations
 from . import config as C
 
 SOURCES = [
-    "서울시 상권분석서비스: 상주인구·직장인구·점포·추정매출 (상권배후지 단위) — 수요·경쟁·매출·안정성·성장성",
-    "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(집합상가) — 비용 (상권→자치구 수작업 매핑 후 평균)",
+    "서울시 상권분석서비스: 상주인구·직장인구·길단위인구·점포·추정매출 (상권배후지 단위) — 수요·경쟁·매출·안정성·성장성",
+    "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(소규모 상가) — 비용 (상권→자치구 수작업 매핑 후 평균)",
 ]
 
 
@@ -67,6 +67,9 @@ def render_markdown(inputs: dict, cmp_: dict, risks: dict) -> str:
         it0 = cands[0]["items"][i]
         cells = [_fmt_raw(c["items"][i]["raw_value"], it0["unit"]) for c in cands]
         L.append(f"| {cfg['label']} | {it0['raw_desc']} | " + " | ".join(cells) + " |")
+        if key == "demand":
+            fl = [_fmt_raw(c["items"][i]["detail"]["floating_pop"], "명") for c in cands]
+            L.append("| 수요 | 유동인구 (2025년 분기 평균, 수요 점수에 함께 반영) | " + " | ".join(fl) + " |")
     L.append("")
 
     L.append("## 3. 후보별 판단과 계약 전 확인할 점")

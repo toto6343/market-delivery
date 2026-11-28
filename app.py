@@ -4,14 +4,19 @@
 """
 from __future__ import annotations
 
+import html
+import logging
 import os
 
-import gradio as gr
-import pandas as pd
+# Gradio의 사용 통계 전송(huggingface.co·api.gradio.app)을 끈다. gradio를 import하기 전에 설정해야 한다
+os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 
-import core
-from core import config as C
-from core import llm
+import gradio as gr  # noqa: E402
+import pandas as pd  # noqa: E402
+
+import core  # noqa: E402
+from core import config as C  # noqa: E402
+from core import llm  # noqa: E402
 
 GU_CHOICES = list(C.SUPPORTED_GU)
 INDUSTRY_CHOICES = ["카페", "치킨", "편의점"]
@@ -53,6 +58,78 @@ def _score_df(cmp_: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# 점수 칸 색: 50점(중앙)을 중립으로 두고 높으면 파랑, 낮으면 주황 계열(diverging). 글자는 항상 진한 잉크
+_BANDS = [(70, "#b7d3f6"), (60, "#e3eefb"), (40, None), (30, "#fbe3d6"), (-1, "#f6c3a8")]
+
+
+def _cell_style(v) -> str:
+    try:
+        x = float(str(v).split()[0])
+    except (ValueError, IndexError):
+        return ""
+    for lo, bg in _BANDS:
+        if x >= lo:
+            return f"background-color: {bg}; color: #0b0b0b" if bg else ""
+    return ""
+
+
+def _score_styler(df: pd.DataFrame):
+    cols = [c for c in df.columns if c != "항목"]
+    return df.style.map(_cell_style, subset=cols)
+
+
+# 후보 2~3곳의 항목별 점수 막대 (분류색 1~3번 고정 순서, 밝은/어두운 테마 각각 지정)
+_SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a"]
+_SERIES_DARK = ["#3987e5", "#d95926", "#199e70"]
+
+_CHART_CSS = """
+.sw-chart{@@LIGHT@@--ink:#1f1f1e;--muted:#6b6b68;--grid:#e6e6e3;font-size:13px;color:var(--ink)}
+.dark .sw-chart{@@DARK@@--ink:#ededea;--muted:#a3a39f;--grid:#3a3a38}
+.sw-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px}
+.sw-leg{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.sw-leg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.sw-row{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--grid)}
+.sw-lab{display:flex;flex-direction:column;color:var(--ink)}
+.sw-lab small{color:var(--muted);font-size:11px}
+.sw-bars{display:flex;flex-direction:column;gap:2px}
+.sw-bar{display:flex;align-items:center;gap:6px;height:12px;cursor:default}
+.sw-track{flex:1;position:relative;height:10px;background:linear-gradient(to right,transparent calc(50% - .5px),var(--grid) calc(50% - .5px),var(--grid) calc(50% + .5px),transparent calc(50% + .5px))}
+.sw-fill{position:absolute;left:0;top:0;height:10px;border-radius:0 4px 4px 0;min-width:2px}
+.sw-val{width:40px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap}
+.sw-axis{display:grid;grid-template-columns:76px 1fr 40px;gap:8px;color:var(--muted);font-size:11px;margin-top:2px}
+.sw-axis div{display:flex;justify-content:space-between}
+.sw-foot{color:var(--muted);font-size:11px;margin-top:4px}
+"""
+
+
+def _chart_html(cmp_: dict) -> str:
+    cands = cmp_["candidates"]
+    css = (_CHART_CSS.replace("@@LIGHT@@", "".join(f"--s{i}:{c};" for i, c in enumerate(_SERIES_LIGHT)))
+                     .replace("@@DARK@@", "".join(f"--s{i}:{c};" for i, c in enumerate(_SERIES_DARK))))
+    esc = html.escape
+    legend = "".join(
+        f'<span class="sw-leg"><i style="background:var(--s{i})"></i>{c["compare_rank"]}. {esc(c["area"]["name"])}</span>'
+        for i, c in enumerate(cands))
+    rows = []
+    for j, (key, cfg) in enumerate(C.ITEMS.items()):
+        bars = []
+        for i, c in enumerate(cands):
+            it = c["items"][j]
+            flag = it["status"] != "정상"
+            tip = esc(f"{c['area']['name']} · {cfg['label']} {it['score']:.1f}점" + (f" · {it['status']}" if flag else ""))
+            bars.append(
+                f'<div class="sw-bar" title="{tip}"><div class="sw-track"><span class="sw-fill" '
+                f'style="width:{it["score"]:.1f}%;background:var(--s{i})"></span></div>'
+                f'<span class="sw-val">{it["score"]:.1f}{"*" if flag else ""}</span></div>')
+        rows.append(f'<div class="sw-row"><div class="sw-lab">{cfg["label"]}<small>가중치 {cfg["weight"]}</small></div>'
+                    f'<div class="sw-bars">{"".join(bars)}</div></div>')
+    return (f"<style>{css}</style>"
+            '<div class="sw-chart" role="img" aria-label="후보별 6개 항목 점수 막대그래프. 같은 값은 항목별 점수 표 탭에 있습니다.">'
+            f'<div class="sw-legend">{legend}</div>{"".join(rows)}'
+            '<div class="sw-axis"><span></span><div><span>0</span><span>50 (중앙)</span><span>100</span></div><span></span></div>'
+            '<div class="sw-foot">* 데이터 없음(50점 처리) 또는 표본 적음. 막대에 마우스를 올리면 자세히 보입니다.</div></div>')
+
+
 def _notice(cmp_: dict) -> str:
     lines = [f"ℹ️ {C.DISCLAIMER}"]
     lines += [f"⚠️ {w}" for w in cmp_.get("warnings", [])]
@@ -74,23 +151,35 @@ def _notice(cmp_: dict) -> str:
 
 
 def run(gu, industry, budget, experience, area_codes, area_m2, use_llm):
+    """분석(빠름)만 한다. AI 해석은 run_llm이 이어서 채운다.
+    반환: notice, summary, scores, chart, report, llm, raw(화면 표시용), state(서버 보관용, 브라우저로 가지 않음)"""
     exp = None if experience in (None, "", EXP_CHOICES[0]) else experience
     codes = list(area_codes) if area_codes else None
     if codes and not (C.COMPARE_MIN <= len(codes) <= C.COMPARE_MAX):
         msg = f"직접 비교는 {C.COMPARE_MIN}~{C.COMPARE_MAX}곳을 고르세요. (비워 두면 자동으로 상위 3곳을 고릅니다)"
-        return f"❌ {msg}", None, None, "", "", None
+        return f"❌ {msg}", None, None, "", "", "", None, None
     m2 = float(area_m2) if area_m2 else None
-    r = core.create_report(gu, industry, budget, exp, codes, m2, use_llm=bool(use_llm))
+    r = core.create_report(gu, industry, budget, exp, codes, m2, use_llm=False)
     if not r["ok"]:
-        return f"❌ {r['error']['message']}", None, None, "", "", r
+        return f"❌ {r['error']['message']}", None, None, "", "", "", r, None
     cmp_ = r["comparison"]
-    llm_md = ""
-    if use_llm:
-        info = r["llm"]
-        llm_md = (f"### AI 해석 ({info.get('provider')} · {info.get('model')})\n\n{info['text']}\n\n"
-                  "_리포트 수치만 근거로 생성했고, 리포트에 없는 숫자가 나오면 자동으로 버립니다._"
-                  if info["used"] else f"_AI 해석 없음: {info['status']}_")
-    return (_notice(cmp_), _summary_df(cmp_), _score_df(cmp_), r["report_markdown"], llm_md, r)
+    llm_md = "⏳ _AI 해석을 생성하는 중입니다… (점수·순위는 이미 나와 있습니다)_" if use_llm else ""
+    return (_notice(cmp_), _summary_df(cmp_), _score_styler(_score_df(cmp_)), _chart_html(cmp_),
+            r["report_markdown"], llm_md, r, r)
+
+
+def run_llm(state, use_llm):
+    """분석 결과가 나온 뒤 AI 해석만 따로 채운다(느린 단계).
+    state는 서버 쪽 gr.State에 보관된 분석 결과다. 브라우저가 보낸 값(raw JSON 등)은 LLM에 넘기지 않는다:
+    공개된 이벤트를 직접 호출해 임의 문장으로 사용자 키를 쓰게 하는 것을 막기 위함."""
+    if not use_llm or not isinstance(state, dict) or not state.get("ok"):
+        return ""
+    info = llm.interpret(state["report_markdown"], state["comparison"])
+    if not info["used"]:
+        return f"⚠️ _AI 해석 없음: {info['status']}_"
+    cached = " · 캐시" if info.get("cached") else ""
+    return (f"### AI 해석 ({info.get('provider')} · {info.get('model')}{cached})\n\n{info['text']}\n\n"
+            f"_리포트 수치만 근거로 생성했고, 리포트에 없는 숫자가 나오면 자동으로 버립니다. {info['notice']}_")
 
 
 EXAMPLES = [  # scenarios.json의 S1·S2·S3·S6과 같은 입력
@@ -130,7 +219,12 @@ def status_markdown() -> str:
                  f"{c['small_sample']} | {c['shared_sales']} | {rent} |")
     L += ["", "### 판정 기준·가정값"]
     L += [f"- {k}: {v}" for k, v in d["thresholds"].items()]
-    L += [f"- {a['name']}: {a['value']} (점수 미반영)" for a in d["assumptions"]]
+    for a in d["assumptions"]:
+        v = a["value"]
+        if isinstance(v, dict):
+            v = ", ".join(f"{C.INDUSTRY_LABEL.get(k, k)} {x:g}" for k, x in v.items())
+        L.append(f"- {a['name']}: {v} (점수 미반영)")
+    L += ["", "가중치 민감도와 판정 기준의 근거는 저장소의 `docs/weights_analysis.md`에 있습니다."]
     L += ["", "### 원본 파일", "| 종류 | 인코딩 | 사용 행 | SHA-256 앞 12자리 |", "|---|---|---|---|"]
     for s in d["sources"]:
         rows = s["rows_used"] if s["rows_used"] is not None else "-"
@@ -141,9 +235,23 @@ def status_markdown() -> str:
 
 def build() -> gr.Blocks:
     llm_ready = llm.is_configured()
-    with gr.Blocks(title="상권 비교 에이전트") as demo:
+    llm_label = "AI 해석 덧붙이기" + (f" ({llm.provider()} · {llm.model_name()})" if llm_ready
+                                    else f" (꺼짐: {llm.config_problem()})")
+    with gr.Blocks(title="상권 비교 에이전트", analytics_enabled=False) as demo:
         gr.Markdown("# 상권 비교 에이전트\n임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교합니다. "
                     "모든 숫자는 공공데이터로 코드가 계산합니다.")
+        # 결과 컴포넌트를 먼저 만들고(render=False) 아래에서 배치한다 → 예시 버튼을 입력 바로 아래에 둘 수 있다
+        notice = gr.Markdown(render=False)
+        summary = gr.Dataframe(label="후보 비교", interactive=False, wrap=True, render=False)
+        chart = gr.HTML(render=False)
+        scores = gr.Dataframe(label="항목별 점수 (0~100, 서울 같은 업종 내 백분위 · 파랑=높음, 주황=낮음)",
+                              interactive=False, wrap=True, render=False)
+        llm_out = gr.Markdown(render=False)
+        report = gr.Markdown(render=False)
+        raw = gr.JSON(render=False)
+        result_state = gr.State(None)  # 서버 보관: AI 해석은 이 값으로만 만든다
+        outputs = [notice, summary, scores, chart, report, llm_out, raw, result_state]
+
         with gr.Tab("분석"):
             with gr.Row():
                 with gr.Column(scale=1, min_width=300):
@@ -156,36 +264,41 @@ def build() -> gr.Blocks:
                         areas = gr.Dropdown([], multiselect=True, max_choices=C.COMPARE_MAX,
                                             label="직접 비교할 상권배후지 (2~3곳, 비워 두면 자동 선정)")
                         area_m2 = gr.Number(value=None, label="예상 매장 면적 (㎡, 비워 두면 업종별 가정값)")
-                        use_llm = gr.Checkbox(value=False, interactive=llm_ready,
-                                              label="AI 해석 덧붙이기" + (f" ({llm.provider()} · {llm.model_name()})" if llm_ready
-                                                                 else f" (꺼짐: {llm.config_problem()})"))
+                        use_llm = gr.Checkbox(value=False, interactive=llm_ready, label=llm_label)
                     go = gr.Button("분석하기", variant="primary")
+                    gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience], fn=run_example,
+                                outputs=outputs, run_on_click=True, cache_examples=False,
+                                label="예시 입력 (누르면 바로 분석)", api_visibility="private")
                     gr.Markdown(f"지원 범위: {', '.join(GU_CHOICES)} × {', '.join(INDUSTRY_CHOICES)}\n\n"
-                                "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 집합상가 임대료\n\n" + AREA_HELP)
+                                "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료\n\n" + AREA_HELP)
                 with gr.Column(scale=2):
-                    notice = gr.Markdown()
-                    summary = gr.Dataframe(label="후보 비교", interactive=False, wrap=True)
-                    scores = gr.Dataframe(label="항목별 점수 (0~100, 서울 같은 업종 내 백분위)", interactive=False, wrap=True)
-                    llm_out = gr.Markdown()
+                    notice.render()
+                    summary.render()
+                    chart.render()
+                    llm_out.render()
                     with gr.Tab("리포트"):
-                        report = gr.Markdown()
+                        report.render()
+                    with gr.Tab("항목별 점수 표"):
+                        scores.render()
                     with gr.Tab("원본 결과(JSON)"):
-                        raw = gr.JSON()
-            gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience], fn=run_example,
-                        outputs=[notice, summary, scores, report, llm_out, raw], run_on_click=True,
-                        cache_examples=False, label="예시 입력 (누르면 바로 분석)")
+                        raw.render()
         with gr.Tab("데이터 현황"):
             gr.Markdown(status_markdown())
 
+        # 화면 전용 이벤트는 API로 열지 않는다(외부 연동은 MCP 서버로만)
         for comp in (gu, industry):
-            comp.change(area_choices, [gu, industry], areas)
-        demo.load(area_choices, [gu, industry], areas)
-        outputs = [notice, summary, scores, report, llm_out, raw]
-        go.click(run, [gu, industry, budget, experience, areas, area_m2, use_llm], outputs)
+            comp.change(area_choices, [gu, industry], areas, api_visibility="private")
+        demo.load(area_choices, [gu, industry], areas, api_visibility="private")
+        go.click(run, [gu, industry, budget, experience, areas, area_m2, use_llm], outputs,
+                 api_visibility="private") \
+            .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private")
     return demo
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    for noisy in ("httpx", "httpx2"):  # 내부 HTTP 요청 로그는 경고 이상만
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     try:
         core.validate_data()
     except core.DataError as e:
