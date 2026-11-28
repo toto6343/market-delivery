@@ -17,7 +17,7 @@
 | 화면 | `app.py` | Gradio 입력·결과 화면 |
 | 데이터 | `data/build/` | 가공 데이터(읽기 전용). `scripts/build_data.py`로 재생성 |
 
-출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다.
+출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다. 심사용 한 장 요약은 [docs/SUBMISSION_SUMMARY.md](docs/SUBMISSION_SUMMARY.md), 시연 대본은 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)에 있습니다.
 
 ## 실행
 
@@ -39,7 +39,7 @@ uv run python mcp_server.py
 uv run python -m pytest
 ```
 
-CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행하고, `requirements.txt`가 `uv.lock`과 일치하는지와 알려진 취약점(`pip-audit`)을 검사합니다 (`.github/workflows/test.yml`, 읽기 전용 권한, 액션은 커밋 해시로 고정). Dependabot이 매주 의존성·액션 업데이트를 확인합니다 (`.github/dependabot.yml`).
+CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행하고, `requirements.txt`가 `uv.lock`과 일치하는지와 알려진 취약점(`pip-audit`)을 검사합니다 (`.github/workflows/test.yml`, 읽기 전용 권한, 액션은 커밋 해시로 고정). Dependabot이 매주 `uv.lock`과 GitHub 액션의 업데이트를 확인합니다 (`.github/dependabot.yml`). Dependabot PR을 병합한 뒤에는 아래 명령으로 `requirements.txt`를 다시 내보내야 main의 일치 검사가 통과합니다.
 
 로그: 화면과 MCP 서버는 호출마다 한 줄(함수, 지역, 업종, 예산 구간, 결과 코드, 걸린 시간)을 stderr에 남깁니다. 정확한 예산이나 자유 입력은 남기지 않습니다. 수준은 `LOG_LEVEL`(기본 INFO)로 바꿉니다.
 

@@ -1,6 +1,7 @@
 """LLM 층 검사: 캐시, 그리고 Anthropic·OpenAI 호출 코드를 가짜 클라이언트로 실행 (네트워크 없음)."""
 from __future__ import annotations
 
+import os
 import socket
 from types import SimpleNamespace
 
@@ -120,3 +121,19 @@ def test_openai_call_path_with_fake_client(monkeypatch):
     assert seen["client"]["base_url"] == "https://api.openai.com/v1"
     assert seen["max_completion_tokens"] == llm.MAX_OUTPUT_TOKENS
     assert seen["messages"][0] == {"role": "system", "content": llm.SYSTEM_PROMPT}
+
+
+def test_dotenv_read_once(monkeypatch, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("LLM_TEST_ONCE=first\n", encoding="utf-8")
+    monkeypatch.undo()                      # 이 테스트에서는 실제 _load_dotenv를 쓴다
+    monkeypatch.setattr(llm, "DOTENV_PATH", str(env))
+    monkeypatch.delenv("LLM_TEST_ONCE", raising=False)
+    llm.reload_settings()
+    llm._load_dotenv()
+    assert os.environ["LLM_TEST_ONCE"] == "first"
+    env.write_text("LLM_TEST_ONCE=second\nLLM_TEST_NEW=x\n", encoding="utf-8")
+    llm._load_dotenv()                      # 두 번째 호출은 파일을 다시 읽지 않는다
+    assert "LLM_TEST_NEW" not in os.environ
+    monkeypatch.delenv("LLM_TEST_ONCE", raising=False)
+    llm.reload_settings()

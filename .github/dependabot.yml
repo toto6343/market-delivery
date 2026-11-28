@@ -1,7 +1,8 @@
 version: 2
 updates:
-  # 실행용 의존성 (requirements.txt). 업데이트 PR이 오면 uv.lock도 함께 갱신해야 한다(README 참고)
-  - package-ecosystem: "pip"
+  # 의존성의 기준은 uv.lock이다. Dependabot이 pyproject.toml/uv.lock을 함께 갱신한다.
+  # 업데이트 PR을 병합한 뒤에는 requirements.txt를 다시 내보내야 한다(README의 uv export 명령).
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"

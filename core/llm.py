@@ -45,8 +45,23 @@ SYSTEM_PROMPT = (
 )
 
 
+DOTENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+_dotenv_loaded = False
+
+
+def reload_settings() -> None:
+    """.env를 다음 호출 때 다시 읽게 한다(값을 바꾼 뒤 서버를 재시작하지 않고 반영하고 싶을 때만)."""
+    global _dotenv_loaded
+    _dotenv_loaded = False
+
+
 def _load_dotenv() -> None:
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+    """.env는 프로세스에서 한 번만 읽는다. 셸 환경변수가 .env보다 우선한다(setdefault)."""
+    global _dotenv_loaded
+    if _dotenv_loaded:
+        return
+    _dotenv_loaded = True
+    path = DOTENV_PATH
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8-sig") as f:

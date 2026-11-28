@@ -32,9 +32,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+      - name: Export runtime requirements from uv.lock
+        run: uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o /tmp/req.txt
+      - name: Known vulnerability scan (uv.lock 기준 실행용 의존성)
+        run: uvx pip-audit -r /tmp/req.txt --progress-spinner off
+      # Dependabot PR은 uv.lock만 바꾸므로 여기서는 건너뛰고, 병합 후 main에서 갱신 필요 여부를 알린다
       - name: Check requirements.txt matches uv.lock
+        if: github.actor != 'dependabot[bot]'
         run: |
-          uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o /tmp/req.txt
-          diff <(grep -v '^#' requirements.txt) <(grep -v '^#' /tmp/req.txt)
-      - name: Known vulnerability scan (실행용 의존성)
-        run: uvx pip-audit -r requirements.txt --progress-spinner off
+          if ! diff <(grep -v '^#' requirements.txt) <(grep -v '^#' /tmp/req.txt); then
+            echo "::error::requirements.txt가 uv.lock과 다릅니다. README의 uv export 명령으로 다시 내보내세요."
+            exit 1
+          fi
