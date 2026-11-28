@@ -1,0 +1,71 @@
+"""MCP 층 검사: 도구 5개 노출, core와 같은 결과, stdio 실행."""
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+from mcp import Client, StdioServerParameters
+
+import core
+import mcp_server
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = {"search_regions", "analyze_region", "compare_regions", "get_risk_notes", "create_report"}
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def test_tools_listed_read_only():
+    async def go():
+        async with Client(mcp_server.mcp) as c:
+            return (await c.list_tools()).tools
+    tools = _run(go())
+    assert {t.name for t in tools} == TOOLS
+    assert all(t.annotations and t.annotations.read_only_hint for t in tools)
+    assert all(t.description for t in tools)
+
+
+def test_mcp_result_equals_core():
+    args = {"industry": "치킨", "gu": "성동구", "budget_manwon": 4000}
+
+    async def go():
+        async with Client(mcp_server.mcp) as c:
+            return await c.call_tool("compare_regions", args)
+    r = _run(go())
+    assert not r.is_error
+    direct = core.compare_regions("성동구", "치킨", 4000)
+    assert json.dumps(r.structured_content, sort_keys=True, ensure_ascii=False) == \
+        json.dumps(direct, sort_keys=True, ensure_ascii=False)
+
+
+def test_mcp_unsupported_region_is_clear_error():
+    async def go():
+        async with Client(mcp_server.mcp) as c:
+            return await c.call_tool("create_report", {"gu": "송파구", "industry": "카페", "budget_manwon": 5000})
+    r = _run(go())
+    assert r.structured_content["ok"] is False
+    assert r.structured_content["error"]["code"] == "UNSUPPORTED_REGION"
+
+
+def test_mcp_schema_rejects_bad_args():
+    async def go():
+        async with Client(mcp_server.mcp) as c:
+            return await c.call_tool("compare_regions", {"industry": "카페", "gu": "마포구", "top_n": 7})
+    assert _run(go()).is_error
+
+
+def test_stdio_server_process():
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "mcp_server.py")], cwd=str(ROOT))
+
+    async def go():
+        async with Client(params, read_timeout_seconds=60) as c:
+            names = {t.name for t in (await c.list_tools()).tools}
+            r = await c.call_tool("search_regions", {})
+            return names, r.structured_content
+    names, sc = _run(go())
+    assert names == TOOLS
+    assert sc["supported_gu"] == ["성동구", "마포구", "강남구"]

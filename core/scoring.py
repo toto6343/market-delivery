@@ -1,0 +1,84 @@
+"""6개 항목 원지표 계산 → 같은 업종 내 백분위 점수 → 가중 총점.
+
+결정적(deterministic) 계산: 난수 없음, 정렬 기준 고정, 결과는 소수점 고정 반올림.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from . import data
+from .config import ITEMS, MIN_STORES_FOR_RELIABLE, NEUTRAL_SCORE
+
+STATUS_OK = "정상"
+STATUS_SMALL = "표본 적음"
+STATUS_MISSING = "데이터 없음"
+
+# 항목별 원지표 설명(단위 포함). 보고서·도구 응답에 그대로 사용.
+RAW_DESC = {
+    "demand": ("상주인구+직장인구 (2025년 분기 평균)", "명"),
+    "competition": ("수요 1,000명당 유사업종 점포 수", "개"),
+    "sales": ("점포당 분기 평균 추정매출", "원"),
+    "stability": ("2025년 폐업 점포 수 ÷ 평균 유사업종 점포 수", "비율"),
+    "cost": ("집합상가 월 임대료 (자치구 평균, 2025년)", "천원/㎡"),
+    "growth": ("2023년 대비 2025년 추정매출 증감률", "비율"),
+}
+SMALL_SAMPLE_ITEMS = ("competition", "sales", "stability")
+
+
+def _raw_values(m: pd.DataFrame, rent: pd.Series) -> pd.DataFrame:
+    out = pd.DataFrame(index=m.index)
+    demand = m["resident_pop"] + m["worker_pop"]
+    out["demand"] = demand
+    sim = m["similar_avg"].where(m["similar_avg"] > 0)
+    out["competition"] = sim / (demand.where(demand > 0) / 1000.0)
+    q_avg_sales = m["sales_amt_year"] / m["sales_q_count"]
+    out["sales"] = q_avg_sales / sim
+    out["stability"] = m["close_year"] / sim  # 서울시 폐업률 정의와 동일하게 유사업종 점포 수 기준
+    out["cost"] = m["gu_name"].map(rent)
+    full = (m["sales_q_count"] == 4) & (m["sales_q_count_from"] == 4)
+    out["growth"] = (m["sales_amt_year"] / m["sales_amt_from"] - 1.0).where(full)
+    rounding = {"demand": 1, "competition": 3, "sales": 0, "stability": 4, "cost": 2, "growth": 4}
+    for k, d in rounding.items():
+        out[k] = out[k].astype(float).round(d)
+    return out
+
+
+def _percentile(s: pd.Series, higher_better: bool) -> pd.Series:
+    valid = s.dropna()
+    pct = valid.rank(method="average", ascending=higher_better, pct=True) * 100.0
+    return pct.round(1).reindex(s.index)
+
+
+@lru_cache(maxsize=None)
+def score_table(industry: str) -> pd.DataFrame:
+    """서울 전체 배후지 × 해당 업종의 점수표 (area_code 오름차순)."""
+    m = data.metrics()
+    m = m[m["industry"] == industry].merge(data.areas(), on="area_code", how="inner")
+    m = m.sort_values("area_code").reset_index(drop=True)
+    rent = data.rent_gu().set_index("gu_name")["rent_2025_avg"]
+    raw = _raw_values(m, rent)
+    small = m["similar_avg"].fillna(0) < MIN_STORES_FOR_RELIABLE
+
+    t = m[["area_code", "area_name", "gu_name", "dong_name", "industry"]].copy()
+    total = pd.Series(0.0, index=m.index)
+    for key, cfg in ITEMS.items():
+        pct = _percentile(raw[key], cfg["higher_better"])
+        status = np.where(pct.isna(), STATUS_MISSING,
+                          np.where(small & (key in SMALL_SAMPLE_ITEMS), STATUS_SMALL, STATUS_OK))
+        score = pct.fillna(NEUTRAL_SCORE)
+        t[f"raw_{key}"] = raw[key]
+        t[f"score_{key}"] = score
+        t[f"status_{key}"] = status
+        t[f"n_{key}"] = int(raw[key].notna().sum())
+        total += score * cfg["weight"]
+    t["total"] = (total / 100.0).round(1)
+    t["missing_count"] = sum((t[f"status_{k}"] == STATUS_MISSING).astype(int) for k in ITEMS)
+    # 서울 전체 순위 (총점 내림차순, 동점은 코드 오름차순)
+    order = t.sort_values(["total", "area_code"], ascending=[False, True]).index
+    t.loc[order, "seoul_rank"] = np.arange(1, len(t) + 1)
+    t["seoul_rank"] = t["seoul_rank"].astype(int)
+    return t.join(m[["stores_avg", "similar_avg", "franchise_avg", "open_year", "close_year",
+                     "weekend_share", "night_share", "sales_q_count", "shops_202609"]])

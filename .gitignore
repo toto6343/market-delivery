@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 원본 데이터(약 1.9GB, 100MB 초과 파일 포함)는 저장소에 넣지 않는다. 출처는 DATA_NOTES.md 참고
+data/raw/*
+!data/raw/.gitkeep
+.claude/settings.local.json

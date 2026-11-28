@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "S1",
+      "title": "마포구 카페, 예산 3,000만원, 경험 1년 미만 (예산 부담 메모 확인)",
+      "input": {
+        "gu": "마포구",
+        "industry": "카페",
+        "budget_manwon": 3000,
+        "experience": "1년 미만"
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110579,
+            "name": "마포역 4번",
+            "total": 72.8,
+            "verdict": "추천",
+            "scores": {
+              "demand": 43.1,
+              "competition": 54.5,
+              "sales": 97.6,
+              "stability": 78.4,
+              "cost": 87.2,
+              "growth": 89.5
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 1
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110545,
+            "name": "마포구청역 1번",
+            "total": 68.4,
+            "verdict": "추천",
+            "scores": {
+              "demand": 64.1,
+              "competition": 69.2,
+              "sales": 63.2,
+              "stability": 80.8,
+              "cost": 87.2,
+              "growth": 39.3
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110570,
+            "name": "KB국민은행 서강지점",
+            "total": 64.7,
+            "verdict": "추천",
+            "scores": {
+              "demand": 22.7,
+              "competition": 54.8,
+              "sales": 91.0,
+              "stability": 81.8,
+              "cost": 87.2,
+              "growth": 56.1
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          }
+        ],
+        "report_sha256": "6c7d6a637b7f9086ddb89a9b9f424288eea3161ef902e8f2f74bdf10117d7cfa"
+      }
+    },
+    {
+      "id": "S2",
+      "title": "강남구 편의점, 예산 8,000만원, 경험 1~3년",
+      "input": {
+        "gu": "강남구",
+        "industry": "편의점",
+        "budget_manwon": 8000,
+        "experience": "1~3년"
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110996,
+            "name": "대치2동주민센터",
+            "total": 68.2,
+            "verdict": "추천",
+            "scores": {
+              "demand": 93.0,
+              "competition": 82.4,
+              "sales": 92.8,
+              "stability": 62.2,
+              "cost": 13.4,
+              "growth": 32.1
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 4
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110974,
+            "name": "언주중학교",
+            "total": 67.0,
+            "verdict": "추천",
+            "scores": {
+              "demand": 78.2,
+              "competition": 80.6,
+              "sales": 73.2,
+              "stability": 86.0,
+              "cost": 13.4,
+              "growth": 57.0
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 3
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110991,
+            "name": "삼성중앙역 5번",
+            "total": 66.3,
+            "verdict": "추천",
+            "scores": {
+              "demand": 99.9,
+              "competition": 97.1,
+              "sales": 65.4,
+              "stability": 47.0,
+              "cost": 13.4,
+              "growth": 47.3
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 3
+          }
+        ],
+        "report_sha256": "14c44ceb8b5b3889c2c22c8e1707c63138112768504aaf3ca8c455afae584f22"
+      }
+    },
+    {
+      "id": "S3",
+      "title": "성동구 치킨, 예산 4,000만원, 경험 없음 (임대료 데이터 없음 → 비용 중립 50)",
+      "input": {
+        "gu": "성동구",
+        "industry": "치킨",
+        "budget_manwon": 4000,
+        "experience": "없음"
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110131,
+            "name": "성수동카페거리",
+            "total": 75.2,
+            "verdict": "추천",
+            "scores": {
+              "demand": 79.1,
+              "competition": 55.7,
+              "sales": 91.8,
+              "stability": 86.6,
+              "cost": 50.0,
+              "growth": 94.4
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110116,
+            "name": "청계천박물관",
+            "total": 71.4,
+            "verdict": "추천",
+            "scores": {
+              "demand": 61.2,
+              "competition": 77.7,
+              "sales": 65.9,
+              "stability": 86.6,
+              "cost": 50.0,
+              "growth": 99.9
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 4
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110137,
+            "name": "성수초등학교",
+            "total": 68.8,
+            "verdict": "추천",
+            "scores": {
+              "demand": 97.6,
+              "competition": 63.5,
+              "sales": 69.8,
+              "stability": 44.4,
+              "cost": 50.0,
+              "growth": 84.2
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 3
+          }
+        ],
+        "report_sha256": "a357e2113e3bb9ce3c782cc0f53c788073b3cdb3c31ef43a02914c1f31fe2b6f"
+      }
+    },
+    {
+      "id": "S4",
+      "title": "강남구 카페, 사용자가 지정한 3곳 비교(상·중·하위), 예산 6,000만원",
+      "input": {
+        "gu": "강남구",
+        "industry": "카페",
+        "budget_manwon": 6000,
+        "area_codes": [
+          3110991,
+          3110950,
+          3110962
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110991,
+            "name": "삼성중앙역 5번",
+            "total": 77.7,
+            "verdict": "추천",
+            "scores": {
+              "demand": 99.9,
+              "competition": 94.6,
+              "sales": 93.6,
+              "stability": 76.9,
+              "cost": 13.4,
+              "growth": 65.4
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 1
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110950,
+            "name": "논현역 7번",
+            "total": 61.3,
+            "verdict": "추천",
+            "scores": {
+              "demand": 69.7,
+              "competition": 67.9,
+              "sales": 98.3,
+              "stability": 69.0,
+              "cost": 13.4,
+              "growth": 18.0
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110962,
+            "name": "도산공원북측",
+            "total": 36.9,
+            "verdict": "비추천",
+            "scores": {
+              "demand": 46.4,
+              "competition": 9.8,
+              "sales": 77.9,
+              "stability": 52.8,
+              "cost": 13.4,
+              "growth": 1.4
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 3
+          }
+        ],
+        "report_sha256": "82905fdec9382aafedabf1b7bc5217e2570fd860818102359978fea2f4ed5dcc"
+      }
+    },
+    {
+      "id": "S5",
+      "title": "지원하지 않는 지역(송파구) → 명확한 거절",
+      "input": {
+        "gu": "송파구",
+        "industry": "카페",
+        "budget_manwon": 5000
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "UNSUPPORTED_REGION"
+      }
+    }
+  ]
+}

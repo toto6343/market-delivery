@@ -1,0 +1,418 @@
+"""MCP 도구가 될 5개 함수. UI·네트워크에 의존하지 않는다.
+
+모든 함수는 JSON 직렬화 가능한 dict를 돌려준다.
+    성공: {"ok": True, ...}
+    실패: {"ok": False, "error": {"code": ..., "message": ...}}
+"""
+from __future__ import annotations
+
+import math
+import re
+
+import pandas as pd
+
+from . import config as C
+from . import data
+from .scoring import RAW_DESC, STATUS_MISSING, STATUS_OK, STATUS_SMALL, score_table
+
+ITEM_SOURCES = {
+    "demand": "서울시 상권분석서비스 상주인구·직장인구(상권배후지)",
+    "competition": "서울시 상권분석서비스 점포(상권배후지) + 상주·직장인구",
+    "sales": "서울시 상권분석서비스 추정매출(상권배후지) + 점포",
+    "stability": "서울시 상권분석서비스 점포(상권배후지)",
+    "cost": "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(집합상가)",
+    "growth": "서울시 상권분석서비스 추정매출(상권배후지)",
+}
+
+
+class CoreInputError(Exception):
+    def __init__(self, code: str, message: str, **extra):
+        super().__init__(message)
+        self.code, self.message, self.extra = code, message, extra
+
+
+def _err(e: CoreInputError) -> dict:
+    return {"ok": False, "error": {"code": e.code, "message": e.message, **e.extra}}
+
+
+def _py(v):
+    """numpy/pandas 값을 JSON 직렬화 가능한 파이썬 값으로."""
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    if hasattr(v, "item"):
+        v = v.item()
+        if isinstance(v, float) and math.isnan(v):
+            return None
+    return v
+
+
+def _meta() -> dict:
+    m = data.meta()
+    return {
+        "core_version": C.CORE_VERSION,
+        "base_year": m["base_year"],
+        "growth_from_year": m["growth_from_year"],
+        "score_population": "서울 전체 같은 업종 상권배후지",
+        "disclaimer": C.DISCLAIMER,
+    }
+
+
+# ── 입력 검증 ─────────────────────────────────────────────
+def _norm_gu(gu) -> str:
+    if not isinstance(gu, str) or not gu.strip():
+        raise CoreInputError("INVALID_INPUT", "지역(구)을 문자열로 입력하세요. 예: '마포구'")
+    g = re.sub(r"\s+", " ", gu.strip())
+    g = re.sub(r"^(서울특별시|서울시|서울)\s*", "", g).strip()
+    if g and not g.endswith("구"):
+        g += "구"
+    if g not in C.SUPPORTED_GU:
+        raise CoreInputError("UNSUPPORTED_REGION",
+                             f"'{gu}'은(는) 지원하지 않는 지역입니다. 지원 지역: {', '.join(C.SUPPORTED_GU)}",
+                             supported=list(C.SUPPORTED_GU))
+    return g
+
+
+def _norm_industry(industry) -> str:
+    if not isinstance(industry, str) or not industry.strip():
+        raise CoreInputError("INVALID_INPUT", "업종을 문자열로 입력하세요. 예: '카페'")
+    key = industry.strip()
+    if key not in C.INDUSTRY_ALIASES:
+        labels = sorted(set(C.INDUSTRY_LABEL.values()))
+        raise CoreInputError("UNSUPPORTED_INDUSTRY",
+                             f"'{industry}'은(는) 지원하지 않는 업종입니다. 지원 업종: {', '.join(labels)}",
+                             supported=labels)
+    return C.INDUSTRY_ALIASES[key]
+
+
+def _norm_budget(budget, required: bool = False):
+    if budget is None:
+        if required:
+            raise CoreInputError("INVALID_INPUT", "예산(만원)을 입력하세요.")
+        return None
+    if isinstance(budget, bool) or not isinstance(budget, (int, float)) or math.isnan(float(budget)):
+        raise CoreInputError("INVALID_INPUT", "예산은 숫자(만원)로 입력하세요.")
+    if not (C.BUDGET_MIN_MANWON <= budget <= C.BUDGET_MAX_MANWON):
+        raise CoreInputError("INVALID_INPUT",
+                             f"예산은 {C.BUDGET_MIN_MANWON:,}~{C.BUDGET_MAX_MANWON:,}만원 범위로 입력하세요.")
+    return int(budget) if float(budget).is_integer() else float(budget)
+
+
+def _norm_experience(exp):
+    if exp is None or exp == "":
+        return None
+    if exp not in C.EXPERIENCE_LEVELS:
+        raise CoreInputError("INVALID_INPUT", f"경험은 {', '.join(C.EXPERIENCE_LEVELS)} 중 하나로 입력하세요.")
+    return exp
+
+
+def _norm_area_m2(area_m2, industry: str):
+    if area_m2 is None:
+        return C.DEFAULT_AREA_M2[industry], True
+    if isinstance(area_m2, bool) or not isinstance(area_m2, (int, float)) or not (10 <= area_m2 <= 1000):
+        raise CoreInputError("INVALID_INPUT", "면적(㎡)은 10~1000 사이 숫자로 입력하세요.")
+    return float(area_m2), False
+
+
+def _row(area_code, industry: str) -> pd.Series:
+    try:
+        code = int(str(area_code).strip())
+    except (TypeError, ValueError):
+        raise CoreInputError("INVALID_INPUT", "상권배후지 코드는 숫자로 입력하세요. 예: 3110587")
+    t = score_table(industry)
+    hit = t[t["area_code"] == code]
+    if hit.empty:
+        raise CoreInputError("UNKNOWN_AREA", f"상권배후지 코드 {code}를 찾을 수 없습니다.")
+    r = hit.iloc[0]
+    if r["gu_name"] not in C.SUPPORTED_GU:
+        raise CoreInputError("UNSUPPORTED_REGION",
+                             f"{code}({r['gu_name']})는 지원 지역이 아닙니다. 지원 지역: {', '.join(C.SUPPORTED_GU)}",
+                             supported=list(C.SUPPORTED_GU))
+    return r
+
+
+# ── 결과 조립 ─────────────────────────────────────────────
+def _verdict(r: pd.Series) -> dict:
+    if r["status_sales"] == STATUS_MISSING:
+        return {"label": "판단 보류", "reason": "이 업종의 추정매출 데이터가 없어 판단하지 않습니다."}
+    if r["missing_count"] >= 2:
+        return {"label": "판단 보류", "reason": f"{int(r['missing_count'])}개 항목의 데이터가 없습니다."}
+    total = float(r["total"])
+    if total >= C.VERDICT_RECOMMEND:
+        return {"label": "추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_RECOMMEND:g}점 이상)"}
+    if total >= C.VERDICT_CONDITIONAL:
+        return {"label": "조건부", "reason": f"총점 {total}점 ({C.VERDICT_CONDITIONAL:g}~{C.VERDICT_RECOMMEND:g}점)"}
+    return {"label": "비추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_CONDITIONAL:g}점 미만)"}
+
+
+def _items(r: pd.Series) -> list[dict]:
+    out = []
+    for key, cfg in C.ITEMS.items():
+        desc, unit = RAW_DESC[key]
+        out.append({
+            "key": key, "label": cfg["label"], "weight": cfg["weight"],
+            "score": _py(r[f"score_{key}"]), "status": r[f"status_{key}"],
+            "raw_value": _py(r[f"raw_{key}"]), "raw_desc": desc, "unit": unit,
+            "direction": "높을수록 좋음" if cfg["higher_better"] else "낮을수록 좋음",
+            "population_n": _py(r[f"n_{key}"]),
+            "is_sample": False,
+            "source": ITEM_SOURCES[key],
+        })
+    return out
+
+
+def _budget_check(r: pd.Series, industry: str, budget, area_m2, area_assumed: bool) -> dict | None:
+    if budget is None:
+        return None
+    rent = r["raw_cost"]
+    base = {
+        "budget_manwon": budget, "area_m2": area_m2, "area_is_assumed": area_assumed,
+        "included_in_score": False,
+        "excludes": ["보증금", "권리금", "관리비", "인테리어·설비비"],
+    }
+    if rent is None or (isinstance(rent, float) and math.isnan(rent)):
+        return {**base, "status": "확인 불가", "message": f"{r['gu_name']}의 임대료 데이터가 없어 예산 대비 임대료를 계산하지 않았습니다."}
+    monthly = round(float(rent) * area_m2 / 10.0, 1)          # 천원/㎡ × ㎡ → 천원 → 만원
+    yearly = round(monthly * C.RENT_MONTHS_FOR_BUDGET, 1)
+    share = round(yearly / budget, 4)
+    status = "부담 큼" if share > C.RENT_BUDGET_SHARE_HIGH else "범위 내"
+    return {**base, "rent_per_m2_thousand_won": _py(rent), "monthly_rent_manwon": monthly,
+            "rent_months": C.RENT_MONTHS_FOR_BUDGET, "rent_total_manwon": yearly,
+            "rent_share_of_budget": share, "threshold": C.RENT_BUDGET_SHARE_HIGH, "status": status,
+            "message": (f"{area_m2:g}㎡{'(가정)' if area_assumed else ''} 기준 월 임대료 약 {monthly:,}만원, "
+                        f"{C.RENT_MONTHS_FOR_BUDGET}개월 {yearly:,}만원으로 예산의 {share*100:.1f}%입니다.")}
+
+
+def _indicators(r: pd.Series) -> dict:
+    sim = _py(r["similar_avg"])
+    fr = _py(r["franchise_avg"])
+    yearly = data.sales_yearly()
+    ys = yearly[(yearly["area_code"] == r["area_code"]) & (yearly["industry"] == r["industry"])]
+    return {
+        "similar_stores_avg": sim,
+        "franchise_stores_avg": fr,
+        "franchise_share": round(fr / sim, 4) if sim and fr is not None else None,
+        "open_stores_year": _py(r["open_year"]),
+        "close_stores_year": _py(r["close_year"]),
+        "weekend_sales_share": _py(r["weekend_share"]),
+        "night_sales_share": _py(r["night_share"]),
+        "shops_202609": _py(r["shops_202609"]),
+        "shops_202609_note": "소상공인시장진흥공단 상가정보(2026.09) 동일 소분류 점포 수. 점수에는 쓰지 않음",
+        "sales_by_year": [
+            {"year": int(y.year), "quarters": int(y.q_count), "sales_amt": int(y.sales_amt)}
+            for y in ys.sort_values("year").itertuples()
+        ],
+    }
+
+
+def _rank_in_gu(r: pd.Series) -> tuple[int, int]:
+    t = score_table(r["industry"])
+    g = t[t["gu_name"] == r["gu_name"]].sort_values(["total", "area_code"], ascending=[False, True])
+    return int(list(g["area_code"]).index(r["area_code"]) + 1), int(len(g))
+
+
+def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dict:
+    t = score_table(industry)
+    gu_rank, gu_n = _rank_in_gu(r)
+    return {
+        "area": {"code": int(r["area_code"]), "name": r["area_name"], "gu": r["gu_name"], "dong": r["dong_name"]},
+        "industry": {"name": industry, "label": C.INDUSTRY_LABEL[industry]},
+        "total": _py(r["total"]),
+        "verdict": _verdict(r),
+        "rank": {"gu_rank": gu_rank, "gu_n": gu_n, "seoul_rank": int(r["seoul_rank"]), "seoul_n": int(len(t))},
+        "items": _items(r),
+        "indicators": _indicators(r),
+        "budget_check": _budget_check(r, industry, budget, area_m2, area_assumed),
+    }
+
+
+# ── 공개 함수 (MCP 도구) ──────────────────────────────────
+def search_regions(gu: str | None = None, industry: str | None = None) -> dict:
+    """지원 범위 또는 구 안의 상권배후지 목록을 돌려준다."""
+    try:
+        if gu is None:
+            return {"ok": True, "supported_gu": list(C.SUPPORTED_GU),
+                    "supported_industries": sorted(set(C.INDUSTRY_LABEL.values())),
+                    "meta": _meta()}
+        g = _norm_gu(gu)
+        ind = _norm_industry(industry) if industry is not None else None
+        a = data.areas()
+        a = a[a["gu_name"] == g].sort_values("area_code")
+        rows = []
+        t = score_table(ind).set_index("area_code") if ind else None
+        for x in a.itertuples():
+            row = {"code": int(x.area_code), "name": x.area_name, "dong": x.dong_name}
+            if t is not None:
+                rr = t.loc[x.area_code]
+                row["has_sales_data"] = rr["status_sales"] != STATUS_MISSING
+                row["total"] = _py(rr["total"])
+            rows.append(row)
+        return {"ok": True, "gu": g, "industry": ind, "count": len(rows), "areas": rows, "meta": _meta()}
+    except CoreInputError as e:
+        return _err(e)
+
+
+def analyze_region(area_code, industry: str, budget_manwon=None, area_m2=None) -> dict:
+    """상권배후지 1곳의 6개 항목 점수·판정·지표·예산 확인."""
+    try:
+        ind = _norm_industry(industry)
+        budget = _norm_budget(budget_manwon)
+        a_m2, assumed = _norm_area_m2(area_m2, ind)
+        r = _row(area_code, ind)
+        return {"ok": True, **_analysis(r, ind, budget, a_m2, assumed), "meta": _meta()}
+    except CoreInputError as e:
+        return _err(e)
+
+
+def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_codes=None,
+                    top_n: int = C.COMPARE_MAX, area_m2=None) -> dict:
+    """후보 2~3곳 비교. area_codes가 없으면 구 안에서 총점 상위 top_n곳을 고른다."""
+    try:
+        ind = _norm_industry(industry)
+        budget = _norm_budget(budget_manwon)
+        a_m2, assumed = _norm_area_m2(area_m2, ind)
+        if area_codes:
+            if not isinstance(area_codes, (list, tuple)) or not (C.COMPARE_MIN <= len(area_codes) <= C.COMPARE_MAX):
+                raise CoreInputError("INVALID_INPUT", f"비교할 상권배후지는 {C.COMPARE_MIN}~{C.COMPARE_MAX}곳이어야 합니다.")
+            rows = [_row(c, ind) for c in area_codes]
+            if len({int(r["area_code"]) for r in rows}) != len(rows):
+                raise CoreInputError("INVALID_INPUT", "같은 상권배후지가 중복되었습니다.")
+            selection = "사용자 지정"
+            g = _norm_gu(gu) if gu else None
+        else:
+            g = _norm_gu(gu)
+            if isinstance(top_n, bool) or not isinstance(top_n, int) or not (C.COMPARE_MIN <= top_n <= C.COMPARE_MAX):
+                raise CoreInputError("INVALID_INPUT", f"top_n은 {C.COMPARE_MIN}~{C.COMPARE_MAX} 사이 정수여야 합니다.")
+            t = score_table(ind)
+            cand = t[(t["gu_name"] == g) & (t["status_sales"] != STATUS_MISSING) & (t["missing_count"] <= 1)]
+            if len(cand) < C.COMPARE_MIN:
+                raise CoreInputError("INSUFFICIENT_DATA", f"{g} {C.INDUSTRY_LABEL[ind]}은(는) 비교할 수 있는 상권배후지가 부족합니다.")
+            cand = cand.sort_values(["total", "area_code"], ascending=[False, True]).head(top_n)
+            rows = [r for _, r in cand.iterrows()]
+            selection = f"{g} 안에서 총점 상위 {len(rows)}곳 (매출 데이터 없는 곳·2개 이상 항목 결측 제외)"
+        rows = sorted(rows, key=lambda r: (-float(r["total"]), int(r["area_code"])))
+        cands = []
+        for i, r in enumerate(rows, 1):
+            cands.append({"compare_rank": i, **_analysis(r, ind, budget, a_m2, assumed)})
+        best = {}
+        for key, cfg in C.ITEMS.items():
+            scores = [(c["items"][list(C.ITEMS).index(key)]["score"], c["area"]["code"]) for c in cands]
+            top = max(scores, key=lambda s: (s[0], -s[1]))
+            best[key] = {"label": cfg["label"], "area_code": top[1], "score": top[0]}
+        return {"ok": True, "gu": g, "industry": {"name": ind, "label": C.INDUSTRY_LABEL[ind]},
+                "selection": selection, "candidates": cands, "best_by_item": best, "meta": _meta()}
+    except CoreInputError as e:
+        return _err(e)
+
+
+CHECKLIST_COMMON = [
+    "실제 매물의 보증금·월세·관리비·권리금을 확인하세요. 이 결과의 임대료는 자치구 평균 참고값입니다.",
+    "건축물대장에서 용도(근린생활시설 등)와 해당 업종 영업 가능 여부를 확인하세요.",
+    "등기부등본으로 근저당·가압류 등 권리관계를 확인하세요.",
+    "같은 건물 내 동일 업종 입점 제한(독점) 조항이 있는지 확인하세요.",
+    "상가건물 임대차보호법 적용 여부와 계약갱신요구권 행사 가능 기간을 확인하세요.",
+    "유동인구는 이 데이터에 포함되지 않았습니다. 요일·시간대별로 현장에서 직접 확인하세요.",
+]
+CHECKLIST_INDUSTRY = {
+    "커피-음료": ["좌석 수 대비 테이크아웃 비중과 피크 시간대 회전율을 현장에서 확인하세요."],
+    "치킨전문점": ["배달 가능 권역과 배달앱 수수료·배달비 조건을 계약 전에 계산하세요."],
+    "편의점": ["가맹본부의 근접 출점 기준과 기존 점포와의 거리를 확인하세요."],
+}
+
+
+def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experience) -> list[dict]:
+    notes = []
+
+    def add(level, item, msg, **basis):
+        notes.append({"level": level, "item": item, "message": msg, "basis": {k: _py(v) for k, v in basis.items()}})
+
+    low = C.RISK_LOW_PERCENTILE
+    sim = _py(r["similar_avg"])
+    if r["status_stability"] != STATUS_MISSING and r["score_stability"] <= low:
+        add("주의", "안정성", f"2025년 폐업 점포 {int(r['close_year'])}곳(평균 유사업종 점포 {sim}곳)으로 폐업 비율이 서울 같은 업종 하위 {low:g}%입니다.",
+            close_year=r["close_year"], similar_avg=sim, score=r["score_stability"])
+    if r["status_competition"] != STATUS_MISSING and r["score_competition"] <= low:
+        add("주의", "경쟁", f"수요 1,000명당 유사업종 점포 {r['raw_competition']}개로 서울 같은 업종 하위 {low:g}%(과밀)입니다.",
+            per_1000=r["raw_competition"], score=r["score_competition"])
+    if r["status_sales"] != STATUS_MISSING and r["score_sales"] <= low:
+        add("주의", "매출", f"점포당 분기 평균 추정매출이 서울 같은 업종 하위 {low:g}%입니다.",
+            sales_per_store=r["raw_sales"], score=r["score_sales"])
+    g = r["raw_growth"]
+    if g is not None and not (isinstance(g, float) and math.isnan(g)) and g < 0:
+        add("주의" if g <= C.GROWTH_DECLINE_WARN else "확인", "성장성", f"2023년 대비 2025년 추정매출이 {abs(g)*100:.1f}% 감소했습니다.", growth=g)
+    if r["status_growth"] == STATUS_MISSING:
+        add("확인", "성장성", "2023년 또는 2025년 4개 분기 매출이 모두 있지 않아 성장성을 계산하지 않았습니다(중립 50점).")
+    if g is not None and not (isinstance(g, float) and math.isnan(g)) and abs(g) > C.GROWTH_EXTREME:
+        add("확인", "성장성", f"증감률 {g*100:.1f}%는 극단값입니다. 2023년 매출 규모가 작거나 점포 수 변화가 컸을 수 있습니다.", growth=g)
+    t = score_table(industry)
+    q = C.SHARE_HIGH_QUANTILE
+    ws, ns = _py(r["weekend_share"]), _py(r["night_share"])
+    w_cut = round(float(t["weekend_share"].quantile(q)), 4)
+    n_cut = round(float(t["night_share"].quantile(q)), 4)
+    if ws is not None and ws >= w_cut:
+        add("확인", "매출 구조", f"주말 매출 비중 {ws*100:.1f}%로 서울 같은 업종 상위 {(1-q)*100:g}%(기준 {w_cut*100:.1f}%)입니다. 평일 매출을 현장에서 확인하세요.",
+            weekend_share=ws, cut=w_cut)
+    if ns is not None and ns >= n_cut:
+        add("확인", "매출 구조", f"21시~06시 매출 비중 {ns*100:.1f}%로 서울 같은 업종 상위 {(1-q)*100:g}%(기준 {n_cut*100:.1f}%)입니다. 영업시간·인건비 계획에 반영하세요.",
+            night_share=ns, cut=n_cut)
+    fr = _py(r["franchise_avg"])
+    if sim and fr is not None and fr / sim >= C.FRANCHISE_SHARE_HIGH:
+        add("확인", "경쟁", f"유사업종 점포 중 프랜차이즈 비중이 {fr/sim*100:.1f}%입니다.", franchise_share=round(fr / sim, 4))
+    if r["status_competition"] == STATUS_SMALL:
+        add("확인", "표본", f"평균 유사업종 점포가 {sim}곳으로 적어 경쟁·매출·안정성 수치의 변동이 클 수 있습니다.", similar_avg=sim)
+    if r["status_cost"] == STATUS_MISSING:
+        add("확인", "비용", f"{r['gu_name']}에는 한국부동산원 집합상가 임대료 조사 상권이 없어 비용 점수를 중립 50점으로 두었습니다.")
+    if budget_check and budget_check.get("status") == "부담 큼":
+        add("주의", "예산", budget_check["message"] + f" (기준 {C.RENT_BUDGET_SHARE_HIGH*100:g}% 초과)",
+            rent_share_of_budget=budget_check["rent_share_of_budget"])
+    if experience in ("없음", "1년 미만") and (r["score_competition"] <= 40 or r["score_stability"] <= 40):
+        add("확인", "경험", "창업 경험이 적은데 경쟁 또는 안정성 점수가 40점 이하입니다. 같은 업종 근무 경험이나 교육을 먼저 고려하세요.")
+    return notes
+
+
+def get_risk_notes(area_code, industry: str, budget_manwon=None, experience=None, area_m2=None) -> dict:
+    """데이터 기반 위험 메모 + 계약 전 확인 목록."""
+    try:
+        ind = _norm_industry(industry)
+        budget = _norm_budget(budget_manwon)
+        exp = _norm_experience(experience)
+        a_m2, assumed = _norm_area_m2(area_m2, ind)
+        r = _row(area_code, ind)
+        bc = _budget_check(r, ind, budget, a_m2, assumed)
+        return {"ok": True, "area": {"code": int(r["area_code"]), "name": r["area_name"], "gu": r["gu_name"]},
+                "industry": {"name": ind, "label": C.INDUSTRY_LABEL[ind]},
+                "notes": _risk_notes(r, ind, bc, exp),
+                "checklist": CHECKLIST_COMMON + CHECKLIST_INDUSTRY[ind],
+                "meta": _meta()}
+    except CoreInputError as e:
+        return _err(e)
+
+
+def create_report(gu: str, industry: str, budget_manwon, experience=None, area_codes=None,
+                  area_m2=None, use_llm: bool | None = None) -> dict:
+    """템플릿 리포트(항상 생성) + LLM 해석(설정된 경우에만 덧붙임)."""
+    from .report import render_markdown
+    from . import llm
+
+    try:
+        budget = _norm_budget(budget_manwon, required=True)
+        exp = _norm_experience(experience)
+    except CoreInputError as e:
+        return _err(e)
+    cmp_ = compare_regions(gu, industry, budget, area_codes=area_codes, area_m2=area_m2)
+    if not cmp_["ok"]:
+        return cmp_
+    ind = cmp_["industry"]["name"]
+    risks = {}
+    for c in cmp_["candidates"]:
+        rr = get_risk_notes(c["area"]["code"], ind, budget, exp, area_m2)
+        risks[str(c["area"]["code"])] = {"notes": rr["notes"], "checklist": rr["checklist"]}
+    inputs = {"gu": cmp_["gu"], "industry": cmp_["industry"]["label"], "budget_manwon": budget,
+              "experience": exp, "area_codes": list(area_codes) if area_codes else None}
+    md = render_markdown(inputs, cmp_, risks)
+    result = {"ok": True, "inputs": inputs, "report_markdown": md, "comparison": cmp_, "risks": risks,
+              "meta": _meta()}
+    want = llm.is_configured() if use_llm is None else bool(use_llm)
+    result["llm"] = llm.interpret(md, cmp_) if want else {"used": False, "status": "LLM 미사용", "text": None}
+    return result

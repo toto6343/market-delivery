@@ -1,0 +1,82 @@
+"""MCP 서버: core의 5개 함수를 도구로 노출한다. 로직은 core에만 있다.
+
+실행 (stdio):           uv run python mcp_server.py
+실행 (streamable-http): uv run python mcp_server.py --http   → http://127.0.0.1:8000/mcp
+"""
+from __future__ import annotations
+
+import sys
+from typing import Annotated, Any, Literal
+
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
+from pydantic import Field
+
+import core
+from core import config as C
+
+Gu = Annotated[str, Field(description="서울 자치구. 지원: 성동구, 마포구, 강남구 ('마포', '서울 마포구'도 가능)")]
+Industry = Annotated[str, Field(description="업종. 지원: 카페, 치킨, 편의점")]
+AreaCode = Annotated[int, Field(description="상권배후지 코드 (search_regions 결과의 code). 예: 3110579")]
+Budget = Annotated[float | None, Field(description=f"창업 예산(만원), {C.BUDGET_MIN_MANWON}~{C.BUDGET_MAX_MANWON:,}")]
+AreaM2 = Annotated[float | None, Field(description="예산 확인용 매장 면적(㎡). 생략 시 업종별 가정값 사용")]
+Experience = Annotated[Literal["없음", "1년 미만", "1~3년", "3년 이상"] | None, Field(description="창업·업종 경험")]
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+mcp = MCPServer(
+    name="sangwon-agent",
+    title="상권 분석 에이전트",
+    version=C.CORE_VERSION,
+    instructions=(
+        "서울 성동구·마포구·강남구의 카페·치킨·편의점 후보 상권을 비교합니다. "
+        "모든 숫자는 도구가 고정된 공공데이터로 계산합니다. 도구 결과에 없는 수치를 만들지 마세요. "
+        "점수는 성공 확률이 아니라 서울 전체 같은 업종 상권배후지 안의 상대 순위(0~100)입니다. "
+        "보통 순서: search_regions → compare_regions 또는 create_report → 필요 시 get_risk_notes."
+    ),
+)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def search_regions(gu: Gu | None = None, industry: Industry | None = None) -> dict[str, Any]:
+    """지원 범위를 확인하거나, 구 안의 상권배후지 목록(코드·이름·행정동)을 조회합니다.
+    인자 없이 부르면 지원 지역·업종을, gu만 주면 배후지 목록을, industry까지 주면 매출 데이터 유무와 총점을 함께 돌려줍니다."""
+    return core.search_regions(gu, industry)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def analyze_region(area_code: AreaCode, industry: Industry, budget_manwon: Budget = None,
+                   area_m2: AreaM2 = None) -> dict[str, Any]:
+    """상권배후지 1곳의 6개 항목(수요·경쟁·매출·안정성·비용·성장성) 점수, 총점, 판정, 근거 수치, 예산 대비 임대료를 돌려줍니다."""
+    return core.analyze_region(area_code, industry, budget_manwon, area_m2)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def compare_regions(industry: Industry, gu: Gu | None = None, budget_manwon: Budget = None,
+                    area_codes: Annotated[list[int] | None, Field(description="직접 비교할 배후지 코드 2~3개. 생략하면 gu 안의 총점 상위 곳을 고름")] = None,
+                    top_n: Annotated[int, Field(ge=2, le=3, description="자동 선정 시 후보 수(2~3)")] = 3,
+                    area_m2: AreaM2 = None) -> dict[str, Any]:
+    """후보 상권 2~3곳을 비교합니다. area_codes를 주면 그 곳들을, 없으면 gu 안에서 총점 상위 top_n곳을 비교합니다."""
+    return core.compare_regions(gu, industry, budget_manwon, area_codes, top_n, area_m2)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def get_risk_notes(area_code: AreaCode, industry: Industry, budget_manwon: Budget = None,
+                   experience: Experience = None, area_m2: AreaM2 = None) -> dict[str, Any]:
+    """데이터 기반 위험 메모(폐업률·과밀·매출 감소·매출 쏠림·예산 부담 등)와 계약 전 확인 목록을 돌려줍니다."""
+    return core.get_risk_notes(area_code, industry, budget_manwon, experience, area_m2)
+
+
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def create_report(gu: Gu, industry: Industry,
+                  budget_manwon: Annotated[float, Field(description="창업 예산(만원)")],
+                  experience: Experience = None,
+                  area_codes: Annotated[list[int] | None, Field(description="직접 비교할 배후지 코드 2~3개(선택)")] = None,
+                  area_m2: AreaM2 = None) -> dict[str, Any]:
+    """후보 비교·점수·추천/비추천·근거·계약 전 확인할 점을 담은 Markdown 리포트를 만듭니다(LLM 없이 템플릿으로 생성).
+    report_markdown 필드를 그대로 보여 주면 됩니다."""
+    return core.create_report(gu, industry, budget_manwon, experience, area_codes, area_m2, use_llm=False)
+
+
+if __name__ == "__main__":
+    mcp.run("streamable-http" if "--http" in sys.argv else "stdio")
