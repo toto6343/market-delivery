@@ -139,10 +139,42 @@ def test_llm_off_unless_enabled(monkeypatch):
 def test_llm_hourly_quota(monkeypatch):
     monkeypatch.setenv("LLM_MAX_CALLS_PER_HOUR", "2")
     llm._calls.clear()
-    assert llm._take_quota(now=0) and llm._take_quota(now=1)
-    assert llm._take_quota(now=2) is False          # 한도 초과
-    assert llm._take_quota(now=3600.5) is True      # 1시간 지나면 다시 가능
+    assert llm._take_quota(now=0) is None and llm._take_quota(now=1) is None
+    assert llm._take_quota(now=2) == "시간당 LLM 호출 한도 초과"
+    assert llm._take_quota(now=3600.5) is None      # 1시간 지나면 다시 가능
     llm._calls.clear()
+
+
+def test_llm_session_quota_does_not_use_global(monkeypatch):
+    monkeypatch.setenv("LLM_MAX_CALLS_PER_HOUR", "3")
+    monkeypatch.setenv("LLM_MAX_CALLS_PER_SESSION", "2")
+    llm._calls.clear(); llm._session_calls.clear()
+    assert llm._take_quota(now=0, session="a") is None
+    assert llm._take_quota(now=1, session="a") is None
+    assert llm._take_quota(now=2, session="a") == "이 화면의 시간당 AI 해석 한도 초과"
+    assert len(llm._calls) == 2                     # 세션 한도를 넘은 요청은 전체 한도를 쓰지 않음
+    assert llm._take_quota(now=3, session="b") is None   # 다른 세션은 쓸 수 있음
+    assert llm._take_quota(now=4, session="c") == "시간당 LLM 호출 한도 초과"
+    assert "c" not in llm._session_calls            # 거절된 세션은 기록하지 않음
+    assert llm._take_quota(now=3601, session="a") is None
+    llm._calls.clear(); llm._session_calls.clear()
+
+
+@pytest.mark.parametrize("bad", ["abc", "0", "-5", "100000"])
+def test_llm_bad_limit_falls_back_to_default(monkeypatch, bad):
+    monkeypatch.setenv("LLM_MAX_CALLS_PER_HOUR", bad)
+    assert llm._limit("LLM_MAX_CALLS_PER_HOUR", 20) == 20
+
+
+def test_int_and_port_settings(monkeypatch):
+    from core import config as C
+    assert C.int_setting(None, 7, 1, 9) == 7 and C.int_setting(" 3 ", 7, 1, 9) == 3
+    for bad in ("x", "0", "10"):
+        with pytest.raises(ValueError):
+            C.int_setting(bad, 7, 1, 9)
+    monkeypatch.setenv("GRADIO_SERVER_PORT", "80a")
+    with pytest.raises(SystemExit, match="GRADIO_SERVER_PORT"):
+        C.port_setting("GRADIO_SERVER_PORT", 7860)
 
 
 def test_unexpected_error_returns_internal_error(monkeypatch):

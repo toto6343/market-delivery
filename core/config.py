@@ -43,6 +43,7 @@ FRANCHISE_SHARE_HIGH = 0.50   # 프랜차이즈 점포 비중
 COMPARE_MIN, COMPARE_MAX = 2, 3
 
 # ── 예산 확인 (가정값: 사용자가 바꿀 수 있음) ─────────────
+AREA_M2_MIN, AREA_M2_MAX = 10, 1000   # 입력 가능한 매장 면적(㎡)
 DEFAULT_AREA_M2 = {"커피-음료": 50.0, "치킨전문점": 40.0, "편의점": 70.0}
 RENT_MONTHS_FOR_BUDGET = 12          # 예산 대비 비교할 임대료 개월 수
 RENT_BUDGET_SHARE_HIGH = 0.30        # 12개월 임대료가 예산의 30% 초과 시 "부담 큼"
@@ -57,3 +58,35 @@ DISCLAIMER = ("점수는 성공 확률이 아니라, 서울 전체 같은 업종
 USAGE_NOTICE = ("이 결과는 공공데이터를 가공한 참고 정보이며, 특정 입지의 매출이나 창업 성공을 보장하지 않습니다. "
                 "임대차 계약 등 최종 판단과 그 책임은 이용자에게 있습니다. 실제 매물 조건과 권리관계는 현장 확인과 "
                 "공인중개사·법률 전문가 상담으로 확인하세요.")
+
+# ── 실행 설정 (환경변수로 바꿀 수 있음) ─────────────────
+LLM_CALLS_PER_HOUR_DEFAULT = 20          # 프로세스 전체 시간당 LLM 호출 수
+LLM_CALLS_PER_SESSION_DEFAULT = 5        # 화면 접속자(세션) 1명당 시간당 LLM 호출 수
+LLM_CALLS_MAX = 1000                     # 위 두 값에 넣을 수 있는 최댓값
+APP_QUEUE_MAX_SIZE = 64                  # 화면 대기열 최대 길이(넘으면 "대기열이 가득 참" 안내)
+APP_ANALYZE_CONCURRENCY = 4              # 분석(빠름) 동시 처리 수
+APP_LLM_CONCURRENCY = 2                  # AI 해석(느림) 동시 처리 수
+MCP_TOKEN_MIN_LENGTH = 32                # 외부 주소로 MCP HTTP를 열 때 토큰 최소 길이
+
+
+def int_setting(raw: str | None, default: int, lo: int, hi: int) -> int:
+    """정수 설정값을 읽는다. 비어 있으면 default. 숫자가 아니거나 lo~hi 밖이면 ValueError."""
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        v = int(str(raw).strip())
+    except ValueError:
+        raise ValueError(f"정수가 아님: {raw!r}") from None
+    if not lo <= v <= hi:
+        raise ValueError(f"{lo}~{hi} 범위 밖: {v}")
+    return v
+
+
+def port_setting(name: str, default: int) -> int:
+    """포트 환경변수를 읽는다. 잘못된 값이면 엉뚱한 포트로 뜨지 않도록 이유를 밝히고 종료한다."""
+    import os
+
+    try:
+        return int_setting(os.environ.get(name), default, 1, 65535)
+    except ValueError as e:
+        raise SystemExit(f"[설정 오류] {name}: {e}") from None

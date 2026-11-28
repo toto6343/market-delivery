@@ -176,8 +176,8 @@ def _norm_experience(exp):
 def _norm_area_m2(area_m2, industry: str):
     if area_m2 is None:
         return C.DEFAULT_AREA_M2[industry], True
-    if isinstance(area_m2, bool) or not isinstance(area_m2, (int, float)) or not (10 <= area_m2 <= 1000):
-        raise CoreInputError("INVALID_INPUT", "면적(㎡)은 10~1000 사이 숫자로 입력하세요.")
+    if isinstance(area_m2, bool) or not isinstance(area_m2, (int, float)) or not (C.AREA_M2_MIN <= area_m2 <= C.AREA_M2_MAX):
+        raise CoreInputError("INVALID_INPUT", f"면적(㎡)은 {C.AREA_M2_MIN}~{C.AREA_M2_MAX} 사이 숫자로 입력하세요.")
     return float(area_m2), False
 
 

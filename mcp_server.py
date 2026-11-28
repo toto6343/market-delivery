@@ -25,7 +25,7 @@ Gu = Annotated[str, Field(description="서울 자치구. 지원: 성동구, 마�
 Industry = Annotated[str, Field(description="업종. 지원: 카페, 치킨, 편의점")]
 AreaCode = Annotated[int, Field(description="상권배후지 코드 (search_regions 결과의 code). 예: 3110579")]
 Budget = Annotated[float | None, Field(description=f"창업 예산(만원), {C.BUDGET_MIN_MANWON}~{C.BUDGET_MAX_MANWON:,}")]
-AreaM2 = Annotated[float | None, Field(description="예산 확인용 매장 면적(㎡). 생략 시 업종별 가정값 사용")]
+AreaM2 = Annotated[float | None, Field(description="예산 확인용 매장 면적(㎡, 10~1000). 생략 시 업종별 가정값 사용")]
 Experience = Annotated[Literal["없음", "1년 미만", "1~3년", "3년 이상"] | None, Field(description="창업·업종 경험")]
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -119,7 +119,7 @@ class BearerTokenMiddleware:
 def http_app(host: str, env: dict | None = None):
     """streamable-http ASGI 앱을 만든다.
     - 로컬 주소: SDK 기본 DNS rebinding 보호(localhost만 허용)
-    - 외부 주소: MCP_ALLOWED_HOSTS(쉼표 구분)와 MCP_AUTH_TOKEN이 둘 다 있어야 시작한다
+    - 외부 주소: MCP_ALLOWED_HOSTS(쉼표 구분)와 MCP_AUTH_TOKEN(32자 이상)이 둘 다 있어야 시작한다
     - MCP_AUTH_TOKEN이 있으면 주소와 관계없이 토큰을 검사한다
     """
     env = os.environ if env is None else env
@@ -129,6 +129,9 @@ def http_app(host: str, env: dict | None = None):
         allowed = [h.strip() for h in env.get("MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
         if not allowed or not token:
             raise SystemExit("외부 주소로 MCP HTTP 서버를 열려면 MCP_ALLOWED_HOSTS와 MCP_AUTH_TOKEN을 모두 설정해야 합니다.")
+        if len(token) < C.MCP_TOKEN_MIN_LENGTH:  # 토큰 값은 메시지에 넣지 않는다
+            raise SystemExit(f"외부 주소용 MCP_AUTH_TOKEN은 {C.MCP_TOKEN_MIN_LENGTH}자 이상이어야 합니다. "
+                             "README의 토큰 생성 명령으로 만드세요.")
         origins = [o.strip() for o in env.get("MCP_ALLOWED_ORIGINS", "").split(",") if o.strip()]
         security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
                                              allowed_hosts=allowed, allowed_origins=origins)
@@ -149,7 +152,7 @@ def main() -> None:
         import uvicorn
 
         host = os.environ.get("MCP_HOST") or "127.0.0.1"
-        uvicorn.run(http_app(host), host=host, port=int(os.environ.get("MCP_PORT") or "8000"), log_level="warning")
+        uvicorn.run(http_app(host), host=host, port=C.port_setting("MCP_PORT", 8000), log_level="warning")
     else:
         mcp.run("stdio")
 

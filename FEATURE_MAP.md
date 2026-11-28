@@ -51,9 +51,11 @@
 
 | 항목 | 구현 | 검증 | 상태 |
 |---|---|---|---|
-| MCP HTTP 외부 공개 보호 | 외부 주소는 허용 호스트 + Bearer 토큰 필수, 없으면 시작 거부 | `test_http_refuses_public_bind_without_allowed_hosts_and_token`, `test_http_bearer_token_required_when_set` | 완료 |
-| LLM 비용 남용 방지 | `LLM_ENABLED` 기본 꺼짐, 시간당 호출 한도, 응답 길이 제한 | `test_llm_off_unless_enabled`, `test_llm_hourly_quota` | 완료 |
-| CI·의존성 | Actions 읽기 전용 권한, `pip-audit`, requirements↔lock 일치 검사, Dependabot | 로컬 `pip-audit`: 알려진 취약점 없음(2026-11-28) | 완료 (CI 실행은 push 후 확인) |
+| MCP HTTP 외부 공개 보호 | 외부 주소는 허용 호스트 + Bearer 토큰(32자 이상) 필수, 없으면 시작 거부 | `test_http_refuses_public_bind_without_allowed_hosts_and_token`, `test_http_refuses_short_token_on_public_bind`, `test_http_bearer_token_required_when_set` | 완료 |
+| LLM 비용 남용 방지 | `LLM_ENABLED` 기본 꺼짐, 시간당 호출 한도(서버 전체 + 접속 세션별), 잘못된 한도 값은 기본값, 응답 길이 제한 | `test_llm_off_unless_enabled`, `test_llm_hourly_quota`, `test_llm_session_quota_does_not_use_global`, `test_llm_bad_limit_falls_back_to_default`, `test_run_llm_passes_session_to_quota` | 완료 |
+| 화면 사용성·접근성 | 면적 입력 10~1000㎡ 제한, 예시 버튼도 AI 해석 체크를 따름, 막대그래프 내용을 화면 낭독기용 문장으로 제공 | `test_area_input_limited_in_ui`, `test_example_click_runs_analysis_then_llm_step`, `test_example_respects_llm_checkbox`, `test_chart_has_text_summary_for_screen_readers` | 완료 |
+| 동시 접속 대비 | 화면 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건, 잘못된 포트 값이면 시작 거부 | `test_queue_and_concurrency_limits`, `test_int_and_port_settings` | 완료 (부하 시험은 안 함) |
+| CI·의존성 | Actions 읽기 전용 권한, 작업 시간 제한·이전 실행 자동 취소, `pip-audit`, requirements↔lock 일치 검사, Dependabot | 로컬 `pip-audit`: 알려진 취약점 없음(2026-11-28) | 완료 (CI 실행은 push 후 확인) |
 | 이용 안내(면책) | `config.USAGE_NOTICE` → 리포트 5절, 화면 하단, MCP 응답 `meta.usage_notice` | `test_full_report_twice_identical_and_json` | 완료 |
 | 화면 API 위조 방지 | 화면 이벤트 비공개, AI 해석은 서버 `gr.State`의 분석 결과로만 생성(브라우저가 보낸 값 무시) | `test_ui_events_not_callable_as_api`, `test_run_llm_ignores_missing_state` | 완료 |
 | MCP 입력 크기 | `area_codes` 스키마 2~3개 제한 | `test_mcp_schema_limits_area_codes` | 완료 |

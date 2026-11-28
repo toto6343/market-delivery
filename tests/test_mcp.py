@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
 from mcp import Client, StdioServerParameters
 
 import core
@@ -191,3 +192,11 @@ def test_mcp_schema_limits_area_codes():
     tools, big = _run(go())
     schema = tools["compare_regions"].input_schema["properties"]["area_codes"]
     assert "maxItems" in str(schema) and big.is_error
+
+
+def test_http_refuses_short_token_on_public_bind():
+    env = {"MCP_ALLOWED_HOSTS": "example.test", "MCP_AUTH_TOKEN": "short-token"}
+    with pytest.raises(SystemExit, match="32자 이상"):
+        mcp_server.http_app("0.0.0.0", env)
+    env["MCP_AUTH_TOKEN"] = "x" * 32
+    assert mcp_server.http_app("0.0.0.0", env) is not None

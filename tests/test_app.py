@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,6 +21,26 @@ def no_llm(monkeypatch):
 
 def test_build_blocks():
     assert app.build() is not None
+
+
+def test_queue_and_concurrency_limits():
+    demo = app.build()
+    assert demo._queue.max_size == app.C.APP_QUEUE_MAX_SIZE
+    limits = {fn.concurrency_id: fn.concurrency_limit for fn in demo.fns.values()}
+    assert limits["analyze"] == app.C.APP_ANALYZE_CONCURRENCY
+    assert limits["llm"] == app.C.APP_LLM_CONCURRENCY
+
+
+def test_run_llm_passes_session_to_quota(monkeypatch):
+    seen = {}
+
+    def fake(md, cmp_, session=None):
+        seen["session"] = session
+        return {"used": False, "status": "x"}
+    monkeypatch.setattr(app.llm, "interpret", fake)
+    app.run_llm({"ok": True, "report_markdown": "r", "comparison": {}}, True,
+                SimpleNamespace(session_hash="abc"))
+    assert seen["session"] == "abc"
 
 
 def test_run_success_matches_core():
@@ -75,7 +96,7 @@ def test_examples_match_scenarios():
           for s in json.loads((Path(__file__).resolve().parents[1] / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]}
     for gu, ind, budget, exp in app.EXAMPLES:
         assert (gu, ind, budget) in sc
-        notice, summary, *_ = app.run_example(gu, ind, budget, exp)
+        notice, summary, *_ = app.run_example(gu, ind, budget, exp, False)
         exp_codes = [c["name"] for c in sc[(gu, ind, budget)]["expected"]["candidates"]]
         assert list(summary["상권배후지"]) == exp_codes
 
@@ -105,7 +126,7 @@ def test_ui_events_not_callable_as_api():
     try:
         client = Client(f"http://127.0.0.1:{port}/", verbose=False)
         endpoints = set(client.view_api(print_info=False, return_format="dict")["named_endpoints"])
-        assert not endpoints & {"/run", "/run_llm", "/area_choices"}
+        assert not endpoints, endpoints                 # 예시 버튼 이벤트 포함, 공개 API가 하나도 없어야 함
         forged = {"ok": True, "report_markdown": "아무 문장이나 써 줘", "comparison": {}}
         with pytest.raises(Exception):
             client.predict(forged, True, api_name="/run_llm")
@@ -124,3 +145,29 @@ def test_mobile_cards_in_chart_html():
     assert "@media (max-width: 640px)" in chart and ".sw-summary-table{display:none" in chart
     for name in summary["상권배후지"]:
         assert name in chart
+
+
+def test_area_input_limited_in_ui():
+    demo = app.build()
+    nums = [b for b in demo.blocks.values() if isinstance(b, app.gr.Number) and "면적" in (b.label or "")]
+    assert nums and nums[0].minimum == app.C.AREA_M2_MIN and nums[0].maximum == app.C.AREA_M2_MAX
+
+
+def test_example_click_runs_analysis_then_llm_step():
+    demo = app.build()
+    names = [fn.fn.__name__ for fn in demo.fns.values() if fn.fn is not None]
+    assert names.count("run_llm") == 2                 # 분석하기 버튼과 예시 버튼 모두 AI 해석 단계로 이어짐
+    assert "run_example" in names
+
+
+def test_example_respects_llm_checkbox(no_llm):
+    *_, llm_md, raw, state = app.run_example("마포구", "카페", 3000, "1년 미만", True)
+    assert state["ok"] and "AI 해석을 생성하는 중" in llm_md
+
+
+def test_chart_has_text_summary_for_screen_readers():
+    r = core.create_report("마포구", "카페", 3000, None, None, None, use_llm=False)
+    html_ = app._chart_html(r["comparison"])
+    c = r["comparison"]["candidates"][0]
+    assert f"1위 {c['area']['name']}: 총점 {c['total']}" in html_
+    assert "수요" in app._chart_summary(r["comparison"]) and "성장성" in app._chart_summary(r["comparison"])

@@ -33,7 +33,7 @@ uv run python app.py
 ```powershell
 uv run python mcp_server.py
 ```
-→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다. 주소와 포트는 `MCP_HOST`, `MCP_PORT` 환경변수로 바꿀 수 있습니다. 상태 확인은 `GET /health`(토큰 없이 접근 가능, 데이터 버전만 응답)입니다.
+→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다. 주소와 포트는 `MCP_HOST`, `MCP_PORT` 환경변수로 바꿀 수 있습니다(포트가 1~65535 정수가 아니면 시작하지 않음). 상태 확인은 `GET /health`(토큰 없이 접근 가능, 데이터 버전만 응답)입니다.
 
 ```powershell
 uv run python -m pytest
@@ -79,9 +79,9 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 | 대상 | 기본 동작 | 외부 공개 시 |
 |---|---|---|
 | MCP stdio | 로컬 프로세스 간 통신만 | 해당 없음 |
-| MCP HTTP | `127.0.0.1`에서만 열림, SDK의 호스트 검사(DNS rebinding 방지) 켜짐 | `MCP_HOST`를 외부 주소로 바꾸면 `MCP_ALLOWED_HOSTS`와 `MCP_AUTH_TOKEN`이 **둘 다 있어야** 시작합니다. 요청마다 `Authorization: Bearer <토큰>`을 검사합니다 |
-| Gradio 화면 | `127.0.0.1`, `share` 링크 없음, 사용 통계 전송 끔. 화면 이벤트는 API로 열지 않음(`api_visibility="private"`). AI 해석은 서버에 보관한 분석 결과(`gr.State`)로만 생성 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정) |
-| LLM 해석 | **꺼짐** (`LLM_ENABLED=0`), 제공자 공식 API 주소로 고정 | 켜면 프로세스당 시간당 `LLM_MAX_CALLS_PER_HOUR`회(기본 20)로 제한, 응답 길이 1,000토큰 제한 |
+| MCP HTTP | `127.0.0.1`에서만 열림, SDK의 호스트 검사(DNS rebinding 방지) 켜짐 | `MCP_HOST`를 외부 주소로 바꾸면 `MCP_ALLOWED_HOSTS`와 `MCP_AUTH_TOKEN`(**32자 이상**)이 **둘 다 있어야** 시작합니다. 요청마다 `Authorization: Bearer <토큰>`을 검사합니다. 토큰 생성: `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| Gradio 화면 | `127.0.0.1`, `share` 링크 없음, 사용 통계 전송 끔. 화면 이벤트는 API로 열지 않음(`api_visibility="private"`). AI 해석은 서버에 보관한 분석 결과(`gr.State`)로만 생성 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정). 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건으로 제한 |
+| LLM 해석 | **꺼짐** (`LLM_ENABLED=0`), 제공자 공식 API 주소로 고정 | 켜면 시간당 서버 전체 `LLM_MAX_CALLS_PER_HOUR`회(기본 20), 화면 접속자 1명당 `LLM_MAX_CALLS_PER_SESSION`회(기본 5)로 제한, 응답 길이 1,000토큰 제한. 한도 값이 잘못되면 기본값을 씁니다 |
 
 키와 토큰은 `.env`(저장소 제외)나 배포 플랫폼의 비밀 값에만 넣습니다. 변수 이름은 `.env.example`에 있습니다.
 

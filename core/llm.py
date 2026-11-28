@@ -5,7 +5,8 @@
     LLM_PROVIDER             anthropic 또는 openai. 비우면 키 접두어로 판단 (sk-ant- → anthropic, 그 밖의 sk- → openai)
     LLM_API_KEY              선택한 제공자의 API 키
     LLM_MODEL                모델명. anthropic은 기본 claude-opus-5-5, openai는 필수(기본값 없음)
-    LLM_MAX_CALLS_PER_HOUR   프로세스당 시간당 최대 호출 수 (기본 20)
+    LLM_MAX_CALLS_PER_HOUR   프로세스당 시간당 최대 호출 수 (기본 20, 1~1000)
+    LLM_MAX_CALLS_PER_SESSION 화면 접속자(세션) 1명당 시간당 최대 호출 수 (기본 5, 1~1000)
     LLM_BASE_URL             API 주소. 기본은 제공자 공식 주소.
                              ANTHROPIC_BASE_URL·OPENAI_BASE_URL·OPENAI_API_KEY 등 다른 프로그램의 환경변수는
                              일부러 무시한다: 키가 의도하지 않은 주소로 가지 않게 하기 위함
@@ -24,6 +25,8 @@ import re
 import threading
 import time
 from collections import OrderedDict, deque
+
+from core import config as C
 
 PROVIDERS = {
     "anthropic": {"base_url": "https://api.anthropic.com", "default_model": "claude-opus-5-5", "package": "anthropic"},
@@ -107,21 +110,55 @@ def _enabled() -> bool:
     return (_env("LLM_ENABLED") or "0").lower() in ("1", "true", "yes")
 
 
-_calls: deque[float] = deque()
+_calls: deque[float] = deque()                       # 프로세스 전체 호출 시각
+_session_calls: OrderedDict[str, deque[float]] = OrderedDict()  # 세션별 호출 시각
 _calls_lock = threading.Lock()
+SESSION_TRACK_MAX = 10_000                           # 기억할 세션 수 상한(메모리 보호, 오래된 것부터 버림)
+_warned: set[str] = set()
 
 
-def _take_quota(now: float | None = None) -> bool:
-    """시간당 호출 수 제한 (프로세스 단위 슬라이딩 윈도). 남은 한도가 있으면 1회 차감하고 True."""
-    limit = int(_env("LLM_MAX_CALLS_PER_HOUR") or "20")
+def _limit(name: str, default: int) -> int:
+    """호출 한도 설정을 읽는다. 잘못된 값이면 기본값을 쓰고 경고를 한 번만 남긴다(값은 로그에 남기지 않음)."""
+    try:
+        return C.int_setting(_env(name), default, 1, C.LLM_CALLS_MAX)
+    except ValueError:
+        if name not in _warned:
+            _warned.add(name)
+            _log.warning("%s 값이 올바르지 않아 기본값 %d을 사용합니다 (1~%d 정수)", name, default, C.LLM_CALLS_MAX)
+        return default
+
+
+def _prune(q: deque[float], now: float) -> None:
+    while q and now - q[0] >= 3600:
+        q.popleft()
+
+
+def _take_quota(now: float | None = None, session: str | None = None) -> str | None:
+    """시간당 호출 수 제한 (슬라이딩 윈도). 한도가 남아 있으면 전체·세션 한도를 함께 1회 차감하고 None,
+    넘었으면 차감하지 않고 이유를 돌려준다. 세션 한도를 넘은 요청은 전체 한도를 쓰지 않는다."""
+    total = _limit("LLM_MAX_CALLS_PER_HOUR", C.LLM_CALLS_PER_HOUR_DEFAULT)
+    per_session = _limit("LLM_MAX_CALLS_PER_SESSION", C.LLM_CALLS_PER_SESSION_DEFAULT)
     now = time.monotonic() if now is None else now
     with _calls_lock:
-        while _calls and now - _calls[0] >= 3600:
-            _calls.popleft()
-        if len(_calls) >= limit:
-            return False
+        sq = None
+        if session:
+            sq = _session_calls.get(session)
+            if sq is not None:
+                _prune(sq, now)
+                _session_calls.move_to_end(session)
+                if len(sq) >= per_session:
+                    return "이 화면의 시간당 AI 해석 한도 초과"
+        _prune(_calls, now)
+        if len(_calls) >= total:
+            return "시간당 LLM 호출 한도 초과"
         _calls.append(now)
-        return True
+        if session:
+            if sq is None:
+                sq = _session_calls[session] = deque()
+                while len(_session_calls) > SESSION_TRACK_MAX:
+                    _session_calls.popitem(last=False)
+            sq.append(now)
+        return None
 
 
 def config_problem() -> str | None:
@@ -148,13 +185,6 @@ def config_problem() -> str | None:
     except ImportError:
         return f"{PROVIDERS[p]['package']} 패키지 미설치"
     return None
-
-
-def key_problem(key: str | None) -> str | None:
-    """(이전 이름 호환) 키만 점검."""
-    if not key:
-        return "LLM_API_KEY 미설정"
-    return None if key.startswith("sk-") else "LLM_API_KEY 형식을 알 수 없음"
 
 
 def is_configured() -> bool:
@@ -233,16 +263,16 @@ def _call_openai(key: str, model: str, prompt: str) -> tuple[str | None, str | N
     return (msg.content or "").strip(), None
 
 
-def interpret(report_md: str, comparison: dict) -> dict:
+def interpret(report_md: str, comparison: dict, session: str | None = None) -> dict:
     """해석을 만들고, 호출마다 한 줄 로그를 남긴다(제공자·모델·결과·캐시·시간). 리포트·해석 내용과 키는 남기지 않는다."""
     t0 = time.perf_counter()
-    r = _interpret(report_md, comparison)
+    r = _interpret(report_md, comparison, session)
     _log.info("llm provider=%s model=%s used=%s cached=%s status=%s ms=%d", r.get("provider"), r.get("model"),
               r["used"], r.get("cached", False), r["status"].split(":")[0], (time.perf_counter() - t0) * 1000)
     return r
 
 
-def _interpret(report_md: str, comparison: dict) -> dict:
+def _interpret(report_md: str, comparison: dict, session: str | None = None) -> dict:
     problem = config_problem()
     if problem:
         return _result(False, problem)
@@ -253,8 +283,9 @@ def _interpret(report_md: str, comparison: dict) -> dict:
             _cache.move_to_end(key)
     if hit is not None:
         return _result(True, "정상 (캐시)", hit, cached=True)
-    if not _take_quota():
-        return _result(False, "시간당 LLM 호출 한도 초과")
+    over = _take_quota(session=session)
+    if over:
+        return _result(False, over)
     prompt = f"다음 리포트를 해석해 주세요.\n\n{report_md}"
     call = _call_anthropic if provider() == "anthropic" else _call_openai
     text, err = call(_env("LLM_API_KEY"), model_name(), prompt)

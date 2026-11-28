@@ -117,6 +117,17 @@ _CHART_CSS = """
 """
 
 
+def _chart_summary(cmp_: dict) -> str:
+    """막대그래프를 화면 낭독기로 읽을 수 있게 같은 내용을 문장으로 만든다(색이나 막대 길이 없이도 비교 가능)."""
+    parts = ["후보별 6개 항목 점수 막대그래프(0~100, 50이 중앙)."]
+    for c in cmp_["candidates"]:
+        items = ", ".join(f"{cfg['label']} {it['score']:.1f}" + (f"({it['status']})" if it["status"] != "정상" else "")
+                          for (key, cfg), it in zip(C.ITEMS.items(), c["items"]))
+        parts.append(f"{c['compare_rank']}위 {c['area']['name']}: 총점 {c['total']}, {items}.")
+    parts.append("같은 값은 항목별 점수 표 탭에도 있습니다.")
+    return " ".join(parts)
+
+
 def _chart_html(cmp_: dict) -> str:
     cands = cmp_["candidates"]
     css = (_CHART_CSS.replace("@@LIGHT@@", "".join(f"--s{i}:{c};" for i, c in enumerate(_SERIES_LIGHT)))
@@ -152,7 +163,7 @@ def _chart_html(cmp_: dict) -> str:
     return (f"<style>{css}</style>"
             '<div class="sw-chart">'
             f'<div class="sw-cards" aria-label="후보 비교">{"".join(cards)}</div>'
-            '<div role="img" aria-label="후보별 6개 항목 점수 막대그래프. 같은 값은 항목별 점수 표 탭에 있습니다.">'
+            f'<div role="img" aria-label="{esc(_chart_summary(cmp_))}">'
             f'<div class="sw-legend">{legend}</div>{"".join(rows)}'
             '<div class="sw-axis"><span></span><div><span>0</span><span>50 (중앙)</span><span>100</span></div><span></span></div>'
             '<div class="sw-foot">* 데이터 없음(50점 처리) 또는 표본 적음. 막대에 마우스를 올리면 자세히 보입니다.</div></div></div>')
@@ -211,13 +222,15 @@ def run(gu, industry, budget, experience, area_codes, area_m2, use_llm):
             r["report_markdown"], llm_md, r, r)
 
 
-def run_llm(state, use_llm):
+def run_llm(state, use_llm, request: gr.Request = None):
     """분석 결과가 나온 뒤 AI 해석만 따로 채운다(느린 단계).
     state는 서버 쪽 gr.State에 보관된 분석 결과다. 브라우저가 보낸 값(raw JSON 등)은 LLM에 넘기지 않는다:
-    공개된 이벤트를 직접 호출해 임의 문장으로 사용자 키를 쓰게 하는 것을 막기 위함."""
+    공개된 이벤트를 직접 호출해 임의 문장으로 사용자 키를 쓰게 하는 것을 막기 위함.
+    호출 한도는 서버 전체와 접속 세션별로 함께 센다(한 사람이 전체 한도를 다 쓰지 못하게)."""
     if not use_llm or not isinstance(state, dict) or not state.get("ok"):
         return ""
-    info = llm.interpret(state["report_markdown"], state["comparison"])
+    session = getattr(request, "session_hash", None)
+    info = llm.interpret(state["report_markdown"], state["comparison"], session=session)
     if not info["used"]:
         return f"⚠️ _AI 해석 없음: {info['status']}_"
     cached = " · 캐시" if info.get("cached") else ""
@@ -236,8 +249,9 @@ AREA_HELP = ("**상권배후지란?** 서울시 상권분석서비스가 골목�
              "이름은 그 지역의 대표 지점(역 출구·학교·주민센터 등)이고, 행정동을 함께 표시합니다.")
 
 
-def run_example(gu, industry, budget, experience):
-    return run(gu, industry, budget, experience, [], None, False)
+def run_example(gu, industry, budget, experience, use_llm):
+    """예시 버튼: 직접 지정 상권과 면적은 비우고 분석한다. AI 해석 체크 상태는 그대로 따른다."""
+    return run(gu, industry, budget, experience, [], None, use_llm)
 
 
 def status_markdown() -> str:
@@ -307,12 +321,13 @@ def build() -> gr.Blocks:
                     with gr.Accordion("고급 설정 (선택)", open=False):
                         areas = gr.Dropdown([], multiselect=True, max_choices=C.COMPARE_MAX,
                                             label="직접 비교할 상권배후지 (2~3곳, 비워 두면 자동 선정)")
-                        area_m2 = gr.Number(value=None, label="예상 매장 면적 (㎡, 비워 두면 업종별 가정값)")
+                        area_m2 = gr.Number(value=None, label="예상 매장 면적 (㎡, 10~1000, 비워 두면 업종별 가정값)",
+                                            minimum=C.AREA_M2_MIN, maximum=C.AREA_M2_MAX)
                         use_llm = gr.Checkbox(value=False, interactive=llm_ready, label=llm_label)
                     go = gr.Button("분석하기", variant="primary")
-                    gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience], fn=run_example,
-                                outputs=outputs, run_on_click=True, cache_examples=False,
-                                label="예시 입력 (누르면 바로 분석)", api_visibility="private")
+                    # 예시는 입력만 채우고, 분석과 AI 해석은 "분석하기"와 같은 순서로 이어서 실행한다
+                    examples = gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience],
+                                           cache_examples=False, label="예시 입력 (누르면 바로 분석)")
                     gr.Markdown(f"지원 범위: {', '.join(GU_CHOICES)} × {', '.join(INDUSTRY_CHOICES)}\n\n"
                                 "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료\n\n" + AREA_HELP)
                 with gr.Column(scale=2):
@@ -335,8 +350,15 @@ def build() -> gr.Blocks:
             comp.change(area_choices, [gu, industry], areas, api_visibility="private")
         demo.load(area_choices, [gu, industry], areas, api_visibility="private")
         go.click(run, [gu, industry, budget, experience, areas, area_m2, use_llm], outputs,
-                 api_visibility="private") \
-            .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private")
+                 api_visibility="private", concurrency_limit=C.APP_ANALYZE_CONCURRENCY, concurrency_id="analyze") \
+            .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private",
+                  concurrency_limit=C.APP_LLM_CONCURRENCY, concurrency_id="llm")
+        examples.load_input_event             .then(run_example, [gu, industry, budget, experience, use_llm], outputs, api_visibility="private",
+                  concurrency_limit=C.APP_ANALYZE_CONCURRENCY, concurrency_id="analyze")             .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private",
+                  concurrency_limit=C.APP_LLM_CONCURRENCY, concurrency_id="llm")
+    # 대기열 길이 제한: 요청이 몰려도 무한정 쌓이지 않고 "대기열이 가득 참"으로 거절한다.
+    # 따로 지정하지 않은 이벤트(예시 버튼, 상권 목록 갱신)는 기본 동시 처리 수를 따른다
+    demo.queue(max_size=C.APP_QUEUE_MAX_SIZE, default_concurrency_limit=C.APP_ANALYZE_CONCURRENCY)
     return demo
 
 
@@ -349,4 +371,4 @@ if __name__ == "__main__":
     except core.DataError as e:
         raise SystemExit(f"[데이터 오류] {e}")
     build().launch(server_name=os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"),
-                   server_port=int(os.environ.get("GRADIO_SERVER_PORT", "7860")))
+                   server_port=C.port_setting("GRADIO_SERVER_PORT", 7860))
