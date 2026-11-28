@@ -21,9 +21,10 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "build"
 MAPPING = Path(__file__).resolve().parent / "rent_area_mapping.csv"
 
-BUILD_VERSION = "1"
+BUILD_VERSION = "2"
 BASE_YEAR = 2025          # 점수 기준 연도 (매출·점포 최신 연도)
 GROWTH_FROM_YEAR = 2023   # 성장성 비교 기준 연도
+STABILITY_YEARS = (2024, 2025)  # 안정성(폐업 비율)은 2년치를 합쳐 표본을 늘린다
 # 서울시 상권분석서비스 업종명 → 소상공인 상가정보 소분류명
 INDUSTRIES = {"커피-음료": "카페", "치킨전문점": "치킨", "편의점": "편의점"}
 
@@ -233,6 +234,10 @@ def main() -> None:
         open_year=("open_cnt", "sum"), close_year=("close_cnt", "sum"))
     for c in ("stores_avg", "similar_avg", "franchise_avg"):
         st_base[c] = st_base[c].round(2)
+    st_2y = stores[stores["year"].isin(STABILITY_YEARS)].groupby(["area_code", "industry"]).agg(
+        store_q_count_2y=("stores", "size"), similar_avg_2y=("similar_stores", "mean"),
+        close_2y=("close_cnt", "sum"))
+    st_2y["similar_avg_2y"] = st_2y["similar_avg_2y"].round(2)
 
     shops = count_shops(files["shop_seoul"][0][0], shp_reader, shp_path, areas)
     sources.append((files["shop_seoul"][0][0], "utf-8-sig", "상가정보(서울)", None))
@@ -240,6 +245,7 @@ def main() -> None:
     m = (grid.merge(s_base.reset_index(), how="left", on=["area_code", "industry"])
              .merge(s_from.reset_index(), how="left", on=["area_code", "industry"])
              .merge(st_base.reset_index(), how="left", on=["area_code", "industry"])
+             .merge(st_2y.reset_index(), how="left", on=["area_code", "industry"])
              .merge(shops, how="left", on=["area_code", "industry"]))
     m["resident_pop"] = m["area_code"].map(pops["resident"]).round(1)
     m["worker_pop"] = m["area_code"].map(pops["worker"]).round(1)
@@ -272,6 +278,7 @@ def main() -> None:
         "build_version": BUILD_VERSION,
         "base_year": BASE_YEAR,
         "growth_from_year": GROWTH_FROM_YEAR,
+        "stability_years": list(STABILITY_YEARS),
         "industries": INDUSTRIES,
         "rent_latest_period": rent_areas["rent_latest_period"].iloc[0],
         "shop_info_date": "2026-09",

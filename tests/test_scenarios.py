@@ -104,10 +104,93 @@ def test_shared_sales_twins_not_both_auto_selected():
     r = core.compare_regions("성동구", "카페")
     codes = [c["area"]["code"] for c in r["candidates"]]
     assert not {3110122, 3110123} <= set(codes)   # 마장역 2번·3번: 추정매출 동일
-    assert 3110123 in r["skipped_shared_sales"]
+    assert 3110123 in [x["code"] for x in r["skipped_shared_sales"]]
 
 
 def test_shared_sales_twins_warned_when_user_picks_both():
     r = core.compare_regions(None, "카페", area_codes=[3110122, 3110123])
     assert r["ok"] and len(r["warnings"]) == 1
     assert r["candidates"][0]["sales_shared_with"]
+
+
+def test_llm_off_unless_enabled(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "dummy-not-a-real-key")
+    monkeypatch.delenv("LLM_ENABLED", raising=False)
+    assert llm.is_configured() is False
+    assert llm.interpret("리포트", {})["used"] is False
+
+
+def test_llm_hourly_quota(monkeypatch):
+    monkeypatch.setenv("LLM_MAX_CALLS_PER_HOUR", "2")
+    llm._calls.clear()
+    assert llm._take_quota(now=0) and llm._take_quota(now=1)
+    assert llm._take_quota(now=2) is False          # 한도 초과
+    assert llm._take_quota(now=3600.5) is True      # 1시간 지나면 다시 가능
+    llm._calls.clear()
+
+
+def test_unexpected_error_returns_internal_error(monkeypatch):
+    from core import tools
+
+    def boom(*a, **k):
+        raise RuntimeError("secret internal path E:/x")
+    monkeypatch.setattr(tools, "score_table", boom)
+    r = core.analyze_region(3110579, "카페")
+    assert r["ok"] is False and r["error"]["code"] == "INTERNAL_ERROR"
+    assert "secret" not in r["error"]["message"]
+
+
+def test_data_validation_passes():
+    info = core.validate_data()
+    assert info["area_count"] == 1071 and info["build_version"] == "2"
+
+
+def test_llm_base_url_ignores_other_programs_env(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9/proxy")
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    assert llm.base_url() == "https://api.anthropic.com"
+    monkeypatch.setenv("LLM_BASE_URL", "https://example.test")
+    assert llm.base_url() == "https://example.test"
+
+
+def _llm_env(monkeypatch, **kv):
+    for k in ("LLM_PROVIDER", "LLM_MODEL", "LLM_BASE_URL"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("LLM_ENABLED", "1")
+    for k, v in kv.items():
+        monkeypatch.setenv(k, v)
+
+
+def test_llm_provider_inferred_from_key(monkeypatch):
+    _llm_env(monkeypatch, LLM_API_KEY="sk-proj-dummy")
+    assert llm.provider() == "openai" and llm.base_url() == "https://api.openai.com/v1"
+    assert "LLM_MODEL" in llm.config_problem()            # openai는 모델 필수
+    _llm_env(monkeypatch, LLM_API_KEY="sk-ant-dummy")
+    assert llm.provider() == "anthropic" and llm.model_name() == "claude-opus-5-5"
+    assert llm.config_problem() is None
+
+
+def test_llm_rejects_key_provider_mismatch_before_any_call(monkeypatch):
+    _llm_env(monkeypatch, LLM_API_KEY="sk-proj-dummy", LLM_PROVIDER="anthropic")
+    assert "sk-ant-" in llm.interpret("리포트", {})["status"]
+    _llm_env(monkeypatch, LLM_API_KEY="sk-ant-dummy", LLM_PROVIDER="openai", LLM_MODEL="m")
+    assert llm.is_configured() is False
+    _llm_env(monkeypatch, LLM_API_KEY="sk-ant-dummy", LLM_PROVIDER="gemini")
+    assert "LLM_PROVIDER" in llm.config_problem()
+
+
+def test_llm_openai_ignores_other_programs_env(monkeypatch):
+    _llm_env(monkeypatch, LLM_API_KEY="sk-proj-dummy", LLM_MODEL="m")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9/proxy")
+    assert llm.base_url() == "https://api.openai.com/v1"
+
+
+def test_llm_interpret_flow_with_fake_provider(monkeypatch):
+    _llm_env(monkeypatch, LLM_API_KEY="sk-proj-dummy", LLM_MODEL="m", LLM_MAX_CALLS_PER_HOUR="5")
+    llm._calls.clear()
+    monkeypatch.setattr(llm, "_call_openai", lambda k, m, p: ("총점 72.8점으로 가장 높습니다.", None))
+    r = llm.interpret("총점 72.8", {})
+    assert r == {"used": True, "status": "정상", "text": "총점 72.8점으로 가장 높습니다.", "provider": "openai", "model": "m"}
+    monkeypatch.setattr(llm, "_call_openai", lambda k, m, p: ("성공 확률 85%입니다.", None))
+    assert llm.interpret("총점 72.8", {})["used"] is False   # 리포트에 없는 숫자 → 폐기
+    llm._calls.clear()

@@ -20,6 +20,7 @@ dev = [
 ]
 llm = [
     "anthropic>=2.14.0",
+    "openai>=3.60.0",
 ]
 
 [tool.uv]

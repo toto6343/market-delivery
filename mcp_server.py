@@ -3,14 +3,17 @@
 실행 (stdio):           uv run python mcp_server.py
 실행 (streamable-http): uv run python mcp_server.py --http   → http://127.0.0.1:8000/mcp
                         (MCP_HOST, MCP_PORT 환경변수로 변경)
+외부 주소(예: 0.0.0.0)로 열 때는 MCP_ALLOWED_HOSTS와 MCP_AUTH_TOKEN이 필수다(없으면 시작하지 않음).
 """
 from __future__ import annotations
 
+import hmac
 import os
 import sys
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -80,9 +83,60 @@ def create_report(gu: Gu, industry: Industry,
     return core.create_report(gu, industry, budget_manwon, experience, area_codes, area_m2, use_llm=False)
 
 
-if __name__ == "__main__":
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+class BearerTokenMiddleware:
+    """HTTP 요청에 Authorization: Bearer <MCP_AUTH_TOKEN>이 없으면 401로 거절하는 ASGI 미들웨어."""
+
+    def __init__(self, app, token: str):
+        self.app, self.token = app, token.encode()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            auth = dict(scope.get("headers") or []).get(b"authorization", b"")
+            if not hmac.compare_digest(auth, b"Bearer " + self.token):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"application/json"), (b"www-authenticate", b"Bearer")]})
+                await send({"type": "http.response.body", "body": b'{"error":"unauthorized"}'})
+                return
+        await self.app(scope, receive, send)
+
+
+def http_app(host: str, env: dict | None = None):
+    """streamable-http ASGI 앱을 만든다.
+    - 로컬 주소: SDK 기본 DNS rebinding 보호(localhost만 허용)
+    - 외부 주소: MCP_ALLOWED_HOSTS(쉼표 구분)와 MCP_AUTH_TOKEN이 둘 다 있어야 시작한다
+    - MCP_AUTH_TOKEN이 있으면 주소와 관계없이 토큰을 검사한다
+    """
+    env = os.environ if env is None else env
+    token = env.get("MCP_AUTH_TOKEN") or None
+    security = None
+    if host not in LOCAL_HOSTS:
+        allowed = [h.strip() for h in env.get("MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+        if not allowed or not token:
+            raise SystemExit("외부 주소로 MCP HTTP 서버를 열려면 MCP_ALLOWED_HOSTS와 MCP_AUTH_TOKEN을 모두 설정해야 합니다.")
+        origins = [o.strip() for o in env.get("MCP_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
+                                             allowed_hosts=allowed, allowed_origins=origins)
+    app = mcp.streamable_http_app(host=host, transport_security=security)
+    return BearerTokenMiddleware(app, token) if token else app
+
+
+def main() -> None:
+    try:
+        core.validate_data()
+    except core.DataError as e:
+        print(f"[데이터 오류] {e}", file=sys.stderr)
+        raise SystemExit(1)
     if "--http" in sys.argv:
-        mcp.run("streamable-http", host=os.environ.get("MCP_HOST", "127.0.0.1"),
-                port=int(os.environ.get("MCP_PORT", "8000")))
+        import uvicorn
+
+        host = os.environ.get("MCP_HOST") or "127.0.0.1"
+        uvicorn.run(http_app(host), host=host, port=int(os.environ.get("MCP_PORT") or "8000"), log_level="warning")
     else:
         mcp.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

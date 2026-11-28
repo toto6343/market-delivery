@@ -70,15 +70,34 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 | `get_risk_notes` | 데이터 기반 위험 메모와 계약 전 확인 목록 |
 | `create_report` | Markdown 리포트(LLM 없이 템플릿으로 생성) |
 
-모든 도구는 읽기 전용이고, 같은 입력이면 같은 결과를 돌려줍니다. 지원하지 않는 지역·업종은 `UNSUPPORTED_REGION` / `UNSUPPORTED_INDUSTRY` 오류로 응답합니다.
+모든 도구는 읽기 전용이고, 같은 입력이면 같은 결과를 돌려줍니다. 지원하지 않는 지역·업종은 `UNSUPPORTED_REGION` / `UNSUPPORTED_INDUSTRY` 오류로 응답합니다. 예상하지 못한 내부 오류는 내부 경로를 숨긴 `INTERNAL_ERROR`로 돌려주고, 자세한 내용은 서버 로그(stderr)에만 남깁니다.
 
-## LLM 해석 (선택, 실제 API 호출 미검증)
+## 보안 설정
 
-> 현재 상태: 키 없이 동작하는 경로와 "리포트에 없는 숫자 차단" 로직만 테스트로 검증했습니다. 실제 API 호출은 아직 확인하지 않았습니다.
+| 대상 | 기본 동작 | 외부 공개 시 |
+|---|---|---|
+| MCP stdio | 로컬 프로세스 간 통신만 | 해당 없음 |
+| MCP HTTP | `127.0.0.1`에서만 열림, SDK의 호스트 검사(DNS rebinding 방지) 켜짐 | `MCP_HOST`를 외부 주소로 바꾸면 `MCP_ALLOWED_HOSTS`와 `MCP_AUTH_TOKEN`이 **둘 다 있어야** 시작합니다. 요청마다 `Authorization: Bearer <토큰>`을 검사합니다 |
+| Gradio 화면 | `127.0.0.1`, `share` 링크 없음 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정) |
+| LLM 해석 | **꺼짐** (`LLM_ENABLED=0`), 제공자 공식 API 주소로 고정 | 켜면 프로세스당 시간당 `LLM_MAX_CALLS_PER_HOUR`회(기본 20)로 제한, 응답 길이 1,000토큰 제한 |
 
-`.env.example`을 `.env`로 복사하고 `LLM_API_KEY`(필요하면 `LLM_MODEL`도)를 넣으면, 화면의 "AI 해석 덧붙이기"가 켜집니다.
+키와 토큰은 `.env`(저장소 제외)나 배포 플랫폼의 비밀 값에만 넣습니다. 변수 이름은 `.env.example`에 있습니다.
+
+## LLM 해석 (선택)
+
+> 검증 상태: **OpenAI**(`gpt-5.4-mini`)로 실제 호출해 리포트 해석이 생성되고 숫자 검사를 통과하는 것을 확인했습니다(2026-11-28). **Anthropic** 경로는 키가 없어 실제 호출은 확인하지 못했고, 설정 점검·흐름만 테스트했습니다.
+
+`.env.example`을 `.env`로 복사하고 아래를 채우면 화면의 "AI 해석 덧붙이기"가 켜집니다.
+
+| 변수 | 설명 |
+|---|---|
+| `LLM_ENABLED` | `1`이어야 켜짐 (기본 꺼짐) |
+| `LLM_PROVIDER` | `anthropic` 또는 `openai`. 비우면 키 접두어로 판단 |
+| `LLM_API_KEY` | 선택한 제공자의 키. 키 형식과 제공자가 맞지 않으면 호출 전에 막음 |
+| `LLM_MODEL` | Anthropic은 기본 `claude-opus-5-5`, OpenAI는 **필수** |
 
 - LLM 호출은 `core/llm.py` 한 파일에만 있습니다.
+- API 주소는 제공자 공식 주소로 고정합니다. 다른 프로그램이 설정한 `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`는 읽지 않습니다.
 - 리포트에 없는 숫자가 들어간 해석은 자동으로 버립니다.
 - 키가 없어도 모든 기능이 동작합니다.
 - MCP 도구는 LLM을 부르지 않습니다. 호출하는 쪽의 모델이 해석을 맡습니다.

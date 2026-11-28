@@ -103,3 +103,63 @@ def test_streamable_http_server_process():
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def _start_http(env_extra: dict, port: int):
+    import os
+    import subprocess
+    env = {**os.environ, "MCP_PORT": str(port), **env_extra}
+    return subprocess.Popen([sys.executable, str(ROOT / "mcp_server.py"), "--http"], cwd=str(ROOT), env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def _free_port() -> int:
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _wait_port(port: int, proc, timeout: float = 60) -> None:
+    import socket
+    import time
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        assert proc.poll() is None, proc.stderr.read().decode("utf-8", "replace")
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+            return
+        except OSError:
+            time.sleep(0.5)
+    raise AssertionError("서버가 시작되지 않았습니다")
+
+
+def test_http_refuses_public_bind_without_allowed_hosts_and_token():
+    proc = _start_http({"MCP_HOST": "0.0.0.0"}, _free_port())
+    try:
+        assert proc.wait(timeout=60) != 0
+        assert "MCP_AUTH_TOKEN" in proc.stderr.read().decode("utf-8", "replace")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_http_bearer_token_required_when_set():
+    import httpx
+    port = _free_port()
+    proc = _start_http({"MCP_AUTH_TOKEN": "test-token-not-secret"}, port)
+    try:
+        _wait_port(port, proc)
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "pytest", "version": "0"}}}
+        headers = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
+        url = f"http://127.0.0.1:{port}/mcp"
+        assert httpx.post(url, json=init, headers=headers, timeout=30).status_code == 401
+        bad = httpx.post(url, json=init, headers={**headers, "authorization": "Bearer wrong"}, timeout=30)
+        assert bad.status_code == 401
+        ok = httpx.post(url, json=init, headers={**headers, "authorization": "Bearer test-token-not-secret"}, timeout=30)
+        assert ok.status_code == 200
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)

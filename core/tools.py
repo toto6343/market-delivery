@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import functools
+import logging
 import math
 import re
 
@@ -33,6 +35,24 @@ class CoreInputError(Exception):
 
 def _err(e: CoreInputError) -> dict:
     return {"ok": False, "error": {"code": e.code, "message": e.message, **e.extra}}
+
+
+_log = logging.getLogger("sangwon.core")
+
+
+def _safe(fn):
+    """예상하지 못한 예외도 JSON 오류로 돌려준다. 내부 경로·스택은 사용자에게 보이지 않고 로그(stderr)에만 남는다."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except CoreInputError as e:
+            return _err(e)
+        except Exception:
+            _log.exception("core.%s 실패", fn.__name__)
+            return {"ok": False, "error": {"code": "INTERNAL_ERROR",
+                                           "message": "내부 오류로 분석하지 못했습니다. 잠시 후 다시 시도하거나 관리자에게 알려 주세요."}}
+    return wrapper
 
 
 def _py(v):
@@ -195,6 +215,7 @@ def _indicators(r: pd.Series) -> dict:
         "franchise_share": round(fr / sim, 4) if sim and fr is not None else None,
         "open_stores_year": _py(r["open_year"]),
         "close_stores_year": _py(r["close_year"]),
+        "close_stores_2y": _py(r["close_2y"]),
         "weekend_sales_share": _py(r["weekend_share"]),
         "night_sales_share": _py(r["night_share"]),
         "shops_202609": _py(r["shops_202609"]),
@@ -239,6 +260,7 @@ def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dic
 
 
 # ── 공개 함수 (MCP 도구) ──────────────────────────────────
+@_safe
 def search_regions(gu: str | None = None, industry: str | None = None) -> dict:
     """지원 범위 또는 구 안의 상권배후지 목록을 돌려준다."""
     try:
@@ -264,6 +286,7 @@ def search_regions(gu: str | None = None, industry: str | None = None) -> dict:
         return _err(e)
 
 
+@_safe
 def analyze_region(area_code, industry: str, budget_manwon=None, area_m2=None) -> dict:
     """상권배후지 1곳의 6개 항목 점수·판정·지표·예산 확인."""
     try:
@@ -276,6 +299,7 @@ def analyze_region(area_code, industry: str, budget_manwon=None, area_m2=None) -
         return _err(e)
 
 
+@_safe
 def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_codes=None,
                     top_n: int = C.COMPARE_MAX, area_m2=None) -> dict:
     """후보 2~3곳 비교. area_codes가 없으면 구 안에서 총점 상위 top_n곳을 고른다."""
@@ -304,7 +328,7 @@ def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_code
             for _, r in cand.iterrows():
                 grp = r["sales_group"]
                 if not pd.isna(grp) and int(grp) in used_groups:
-                    skipped.append(int(r["area_code"]))
+                    skipped.append({"code": int(r["area_code"]), "name": r["area_name"]})
                     continue
                 if not pd.isna(grp):
                     used_groups.add(int(grp))
@@ -364,8 +388,9 @@ def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experien
     low = C.RISK_LOW_PERCENTILE
     sim = _py(r["similar_avg"])
     if r["status_stability"] != STATUS_MISSING and r["score_stability"] <= low:
-        add("주의", "안정성", f"2025년 폐업 점포 {int(r['close_year'])}곳(평균 유사업종 점포 {sim}곳)으로 폐업 비율이 서울 같은 업종 하위 {low:g}%입니다.",
-            close_year=r["close_year"], similar_avg=sim, score=r["score_stability"])
+        add("주의", "안정성", f"2024~2025년 폐업 점포 {int(r['close_2y'])}곳(평균 유사업종 점포 {_py(r['similar_avg_2y'])}곳)으로 "
+            f"폐업 비율이 서울 같은 업종 하위 {low:g}%입니다.",
+            close_2y=r["close_2y"], similar_avg_2y=r["similar_avg_2y"], score=r["score_stability"])
     if r["status_competition"] != STATUS_MISSING and r["score_competition"] <= low:
         add("주의", "경쟁", f"수요 1,000명당 유사업종 점포 {r['raw_competition']}개로 서울 같은 업종 하위 {low:g}%(과밀)입니다.",
             per_1000=r["raw_competition"], score=r["score_competition"])
@@ -376,7 +401,8 @@ def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experien
     if g is not None and not (isinstance(g, float) and math.isnan(g)) and g < 0:
         add("주의" if g <= C.GROWTH_DECLINE_WARN else "확인", "성장성", f"2023년 대비 2025년 추정매출이 {abs(g)*100:.1f}% 감소했습니다.", growth=g)
     if r["status_growth"] == STATUS_MISSING:
-        add("확인", "성장성", "2023년 또는 2025년 4개 분기 매출이 모두 있지 않아 성장성을 계산하지 않았습니다(중립 50점).")
+        add("확인", "성장성", "2023년·2025년 4개 분기 매출이 모두 있지 않거나 2023년 매출이 같은 업종 하위 10% 미만이라 "
+            "성장성을 계산하지 않았습니다(중립 50점).")
     if g is not None and not (isinstance(g, float) and math.isnan(g)) and abs(g) > C.GROWTH_EXTREME:
         add("확인", "성장성", f"증감률 {g*100:.1f}%는 극단값입니다. 2023년 매출 규모가 작거나 점포 수 변화가 컸을 수 있습니다.", growth=g)
     t = score_table(industry)
@@ -410,6 +436,7 @@ def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experien
     return notes
 
 
+@_safe
 def get_risk_notes(area_code, industry: str, budget_manwon=None, experience=None, area_m2=None) -> dict:
     """데이터 기반 위험 메모 + 계약 전 확인 목록."""
     try:
@@ -428,6 +455,7 @@ def get_risk_notes(area_code, industry: str, budget_manwon=None, experience=None
         return _err(e)
 
 
+@_safe
 def create_report(gu: str, industry: str, budget_manwon, experience=None, area_codes=None,
                   area_m2=None, use_llm: bool | None = None) -> dict:
     """템플릿 리포트(항상 생성) + LLM 해석(설정된 경우에만 덧붙임)."""
@@ -455,3 +483,40 @@ def create_report(gu: str, industry: str, budget_manwon, experience=None, area_c
     want = llm.is_configured() if use_llm is None else bool(use_llm)
     result["llm"] = llm.interpret(md, cmp_) if want else {"used": False, "status": "LLM 미사용", "text": None}
     return result
+
+
+@_safe
+def data_status() -> dict:
+    """데이터 현황(읽기 전용): 기준·지원 범위·커버리지·가중치·원본 파일. 화면의 '데이터 현황' 탭용."""
+    m = data.meta()
+    rent = set(data.rent_gu()["gu_name"])
+    coverage = []
+    for gu in C.SUPPORTED_GU:
+        for ind, label in C.INDUSTRY_LABEL.items():
+            t = score_table(ind)
+            g = t[t["gu_name"] == gu]
+            coverage.append({
+                "gu": gu, "industry": label, "areas": int(len(g)),
+                "with_sales": int((g["status_sales"] != STATUS_MISSING).sum()),
+                "with_growth": int((g["status_growth"] != STATUS_MISSING).sum()),
+                "small_sample": int((g["status_competition"] == STATUS_SMALL).sum()),
+                "shared_sales": int(g["sales_group"].notna().sum()),
+                "rent_available": gu in rent,
+            })
+    items = [{"key": k, "label": v["label"], "weight": v["weight"],
+              "direction": "높을수록 좋음" if v["higher_better"] else "낮을수록 좋음",
+              "desc": RAW_DESC[k][0], "data_type": "실데이터", "source": ITEM_SOURCES[k]} for k, v in C.ITEMS.items()]
+    return {
+        "ok": True,
+        "build_version": m["build_version"], "base_year": m["base_year"],
+        "growth_from_year": m["growth_from_year"], "stability_years": m.get("stability_years"),
+        "rent_latest_period": m.get("rent_latest_period"), "shop_info_date": m.get("shop_info_date"),
+        "area_count": m["area_count"], "coverage": coverage, "items": items,
+        "assumptions": [{"name": "예산 확인용 매장 면적(㎡)", "value": C.DEFAULT_AREA_M2, "used_in_score": False}],
+        "thresholds": {"추천": C.VERDICT_RECOMMEND, "조건부": C.VERDICT_CONDITIONAL,
+                       "표본 적음(평균 유사업종 점포 미만)": C.MIN_STORES_FOR_RELIABLE,
+                       "성장성 최소 기준(2023년 매출 하위 분위)": C.GROWTH_MIN_BASE_QUANTILE},
+        "sources": [{"kind": s["kind"], "encoding": s["encoding"], "rows_used": s["rows_used"],
+                     "sha256_12": s["sha256"][:12]} for s in m["sources"]],
+        "meta": _meta(),
+    }

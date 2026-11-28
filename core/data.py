@@ -40,3 +40,42 @@ def rent_areas() -> pd.DataFrame:
 @lru_cache(maxsize=None)
 def meta() -> dict:
     return json.loads((DATA_DIR / "meta.json").read_text(encoding="utf-8"))
+
+
+REQUIRED = {
+    "areas": {"area_code", "area_name", "gu_name", "dong_name"},
+    "metrics": {"area_code", "industry", "resident_pop", "worker_pop", "similar_avg", "sales_amt_year",
+                "sales_amt_from", "close_2y", "similar_avg_2y", "store_q_count_2y"},
+    "sales_yearly": {"area_code", "industry", "year", "sales_amt"},
+    "rent_gu": {"gu_name", "rent_2025_avg"},
+    "rent_areas": {"rent_area", "gu_name"},
+}
+
+
+class DataError(RuntimeError):
+    pass
+
+
+def validate() -> dict:
+    """가공 데이터가 core가 기대하는 형태인지 검사한다. 앱·MCP 서버 시작 시 호출."""
+    from .config import INDUSTRY_LABEL, SUPPORTED_GU
+
+    if not (DATA_DIR / "meta.json").exists():
+        raise DataError(f"meta.json이 없습니다: {DATA_DIR}")
+    m = meta()
+    for name, cols in REQUIRED.items():
+        try:
+            df = _parquet(name)
+        except FileNotFoundError as e:
+            raise DataError(str(e)) from None
+        missing = cols - set(df.columns)
+        if missing:
+            raise DataError(f"{name}.parquet에 컬럼이 없습니다: {sorted(missing)} (scripts/build_data.py 재실행 필요)")
+    a = areas()
+    for gu in SUPPORTED_GU:
+        if not (a["gu_name"] == gu).any():
+            raise DataError(f"지원 지역 {gu}의 배후지가 데이터에 없습니다")
+    inds = set(metrics()["industry"].unique())
+    if not set(INDUSTRY_LABEL) <= inds:
+        raise DataError(f"지원 업종 데이터가 없습니다: {sorted(set(INDUSTRY_LABEL) - inds)}")
+    return {"build_version": m["build_version"], "base_year": m["base_year"], "area_count": int(len(a))}

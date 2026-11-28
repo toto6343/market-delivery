@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from . import data
-from .config import ITEMS, MIN_STORES_FOR_RELIABLE, NEUTRAL_SCORE
+from .config import GROWTH_MIN_BASE_QUANTILE, ITEMS, MIN_STORES_FOR_RELIABLE, NEUTRAL_SCORE
 
 STATUS_OK = "정상"
 STATUS_SMALL = "표본 적음"
@@ -21,7 +21,7 @@ RAW_DESC = {
     "demand": ("상주인구+직장인구 (2025년 분기 평균)", "명"),
     "competition": ("수요 1,000명당 유사업종 점포 수", "개"),
     "sales": ("점포당 분기 평균 추정매출", "원"),
-    "stability": ("2025년 폐업 점포 수 ÷ 평균 유사업종 점포 수", "비율"),
+    "stability": ("연평균 폐업 비율 (2024~2025년 폐업 점포 ÷ 2 ÷ 평균 유사업종 점포)", "비율"),
     "cost": ("집합상가 월 임대료 (자치구 평균, 2025년)", "천원/㎡"),
     "growth": ("2023년 대비 2025년 추정매출 증감률", "비율"),
 }
@@ -36,9 +36,13 @@ def _raw_values(m: pd.DataFrame, rent: pd.Series) -> pd.DataFrame:
     out["competition"] = sim / (demand.where(demand > 0) / 1000.0)
     q_avg_sales = m["sales_amt_year"] / m["sales_q_count"]
     out["sales"] = q_avg_sales / sim
-    out["stability"] = m["close_year"] / sim  # 서울시 폐업률 정의와 동일하게 유사업종 점포 수 기준
+    # 서울시 폐업률과 같은 분모(유사업종 점포 수). 2년치를 합쳐 0곳 몰림을 줄이고, 8개 분기가 모두 있을 때만 계산
+    sim2 = m["similar_avg_2y"].where((m["similar_avg_2y"] > 0) & (m["store_q_count_2y"] == 8))
+    out["stability"] = m["close_2y"] / 2.0 / sim2
     out["cost"] = m["gu_name"].map(rent)
-    full = (m["sales_q_count"] == 4) & (m["sales_q_count_from"] == 4)
+    # 기준연도 매출이 같은 업종 하위 10% 미만이면 증감률이 불안정하므로 계산하지 않는다(→ 데이터 없음, 50점)
+    base_floor = m["sales_amt_from"].quantile(GROWTH_MIN_BASE_QUANTILE)
+    full = (m["sales_q_count"] == 4) & (m["sales_q_count_from"] == 4) & (m["sales_amt_from"] >= base_floor)
     out["growth"] = (m["sales_amt_year"] / m["sales_amt_from"] - 1.0).where(full)
     rounding = {"demand": 1, "competition": 3, "sales": 0, "stability": 4, "cost": 2, "growth": 4}
     for k, d in rounding.items():
@@ -88,4 +92,5 @@ def score_table(industry: str) -> pd.DataFrame:
     size = m.loc[has].groupby(key[has])["area_code"].transform("size")
     t["sales_group"] = grp.where(size > 1).reindex(t.index).astype("Int64")
     return t.join(m[["stores_avg", "similar_avg", "franchise_avg", "open_year", "close_year",
-                     "weekend_share", "night_share", "sales_q_count", "shops_202609"]])
+                     "weekend_share", "night_share", "sales_q_count", "shops_202609",
+                     "close_2y", "similar_avg_2y"]])

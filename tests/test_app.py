@@ -26,3 +26,20 @@ def test_run_rejects_single_area():
 def test_run_unsupported_message():
     notice, summary, *_ = app.run("송파구", "카페", 5000, None, [], None, False)
     assert notice.startswith("❌") and summary is None
+
+
+def test_examples_match_scenarios():
+    import json
+    from pathlib import Path
+    sc = {(s["input"]["gu"], s["input"]["industry"], s["input"]["budget_manwon"]): s
+          for s in json.loads((Path(__file__).resolve().parents[1] / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]}
+    for gu, ind, budget, exp in app.EXAMPLES:
+        assert (gu, ind, budget) in sc
+        notice, summary, *_ = app.run_example(gu, ind, budget, exp)
+        exp_codes = [c["name"] for c in sc[(gu, ind, budget)]["expected"]["candidates"]]
+        assert list(summary["상권배후지"]) == exp_codes
+
+
+def test_status_markdown_renders():
+    md = app.status_markdown()
+    assert "데이터 현황" in md and "성동구" in md and "없음(중립 50)" in md

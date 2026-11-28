@@ -37,6 +37,7 @@ MIN_STORES_FOR_RELIABLE = 3   # 평균 점포 수가 이보다 적으면 "표본
 RISK_LOW_PERCENTILE = 20.0    # 항목 점수가 이 이하이면 위험 메모
 SHARE_HIGH_QUANTILE = 0.80    # 주말·야간 매출 비중이 같은 업종 상위 20%이면 메모
 GROWTH_DECLINE_WARN = -0.10    # 증감률이 이 이하이면 "주의", 0 미만이면 "확인"
+GROWTH_MIN_BASE_QUANTILE = 0.10  # 성장성: 2023년 매출이 같은 업종 하위 10% 미만이면 계산 안 함
 GROWTH_EXTREME = 1.0          # |증감률| > 100% 이면 극단값 메모
 FRANCHISE_SHARE_HIGH = 0.50   # 프랜차이즈 점포 비중
 COMPARE_MIN, COMPARE_MAX = 2, 3
