@@ -203,7 +203,7 @@ starlette==1.10.0
     #   gradio
     #   mcp
     #   sse-starlette
-tomlkit==0.14.0
+tomlkit==0.15.3
     # via gradio
 tqdm==4.70.1
     # via huggingface-hub
