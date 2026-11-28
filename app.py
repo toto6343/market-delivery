@@ -55,6 +55,9 @@ def _score_df(cmp_: dict) -> pd.DataFrame:
 
 def _notice(cmp_: dict) -> str:
     lines = [f"ℹ️ {C.DISCLAIMER}"]
+    lines += [f"⚠️ {w}" for w in cmp_.get("warnings", [])]
+    if cmp_.get("skipped_shared_sales"):
+        lines.append(f"ℹ️ 같은 추정매출을 공유해 후보에서 뺀 배후지: {', '.join(map(str, cmp_['skipped_shared_sales']))}")
     missing = sorted({f"{it['label']}" for c in cmp_["candidates"] for it in c["items"] if it["status"] == "데이터 없음"})
     small = sorted({f"{it['label']}" for c in cmp_["candidates"] for it in c["items"] if it["status"] == "표본 적음"})
     sample = sorted({f"{it['label']}" for c in cmp_["candidates"] for it in c["items"] if it["is_sample"]})

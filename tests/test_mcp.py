@@ -69,3 +69,37 @@ def test_stdio_server_process():
     names, sc = _run(go())
     assert names == TOOLS
     assert sc["supported_gu"] == ["성동구", "마포구", "강남구"]
+
+
+def test_streamable_http_server_process():
+    import os
+    import socket
+    import subprocess
+    import time
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {**os.environ, "MCP_PORT": str(port)}
+    proc = subprocess.Popen([sys.executable, str(ROOT / "mcp_server.py"), "--http"], cwd=str(ROOT), env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.5)
+
+        async def go():
+            async with Client(f"http://127.0.0.1:{port}/mcp", read_timeout_seconds=60) as c:
+                names = {t.name for t in (await c.list_tools()).tools}
+                r = await c.call_tool("analyze_region", {"area_code": 3110579, "industry": "카페"})
+                return names, r.structured_content
+        names, sc = _run(go())
+        assert names == TOOLS
+        assert sc["ok"] and sc["area"]["name"] == "마포역 4번"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)

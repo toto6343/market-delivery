@@ -212,6 +212,16 @@ def _rank_in_gu(r: pd.Series) -> tuple[int, int]:
     return int(list(g["area_code"]).index(r["area_code"]) + 1), int(len(g))
 
 
+def _sales_twins(r: pd.Series) -> list[dict]:
+    """같은 추정매출 값을 공유하는 다른 배후지 목록 (코드 오름차순)."""
+    g = r["sales_group"]
+    if g is None or pd.isna(g):
+        return []
+    t = score_table(r["industry"])
+    tw = t[(t["sales_group"] == g) & (t["area_code"] != r["area_code"])].sort_values("area_code")
+    return [{"code": int(x.area_code), "name": x.area_name, "gu": x.gu_name} for x in tw.itertuples()]
+
+
 def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dict:
     t = score_table(industry)
     gu_rank, gu_n = _rank_in_gu(r)
@@ -223,6 +233,7 @@ def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dic
         "rank": {"gu_rank": gu_rank, "gu_n": gu_n, "seoul_rank": int(r["seoul_rank"]), "seoul_n": int(len(t))},
         "items": _items(r),
         "indicators": _indicators(r),
+        "sales_shared_with": _sales_twins(r),
         "budget_check": _budget_check(r, industry, budget, area_m2, area_assumed),
     }
 
@@ -288,10 +299,32 @@ def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_code
             cand = t[(t["gu_name"] == g) & (t["status_sales"] != STATUS_MISSING) & (t["missing_count"] <= 1)]
             if len(cand) < C.COMPARE_MIN:
                 raise CoreInputError("INSUFFICIENT_DATA", f"{g} {C.INDUSTRY_LABEL[ind]}은(는) 비교할 수 있는 상권배후지가 부족합니다.")
-            cand = cand.sort_values(["total", "area_code"], ascending=[False, True]).head(top_n)
-            rows = [r for _, r in cand.iterrows()]
-            selection = f"{g} 안에서 총점 상위 {len(rows)}곳 (매출 데이터 없는 곳·2개 이상 항목 결측 제외)"
+            cand = cand.sort_values(["total", "area_code"], ascending=[False, True])
+            rows, used_groups, skipped = [], set(), []
+            for _, r in cand.iterrows():
+                grp = r["sales_group"]
+                if not pd.isna(grp) and int(grp) in used_groups:
+                    skipped.append(int(r["area_code"]))
+                    continue
+                if not pd.isna(grp):
+                    used_groups.add(int(grp))
+                rows.append(r)
+                if len(rows) == top_n:
+                    break
+            if len(rows) < C.COMPARE_MIN:
+                raise CoreInputError("INSUFFICIENT_DATA", f"{g} {C.INDUSTRY_LABEL[ind]}은(는) 비교할 수 있는 상권배후지가 부족합니다.")
+            selection = (f"{g} 안에서 총점 상위 {len(rows)}곳 (매출 데이터 없는 곳·2개 이상 항목 결측 제외, "
+                         "같은 추정매출을 공유하는 배후지는 한 곳만)")
+        if area_codes:
+            skipped = []
         rows = sorted(rows, key=lambda r: (-float(r["total"]), int(r["area_code"])))
+        warnings = []
+        groups = [int(r["sales_group"]) for r in rows if not pd.isna(r["sales_group"])]
+        for grp in sorted({x for x in groups if groups.count(x) > 1}):
+            names = [f"{r['area_name']}({int(r['area_code'])})" for r in rows
+                     if not pd.isna(r["sales_group"]) and int(r["sales_group"]) == grp]
+            warnings.append(f"{', '.join(names)}은(는) 서울시 추정매출 값이 같습니다. "
+                            "매출·성장성 차이는 점포 수 차이에서만 생기므로 사실상 같은 상권으로 보고 비교하세요.")
         cands = []
         for i, r in enumerate(rows, 1):
             cands.append({"compare_rank": i, **_analysis(r, ind, budget, a_m2, assumed)})
@@ -301,7 +334,8 @@ def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_code
             top = max(scores, key=lambda s: (s[0], -s[1]))
             best[key] = {"label": cfg["label"], "area_code": top[1], "score": top[0]}
         return {"ok": True, "gu": g, "industry": {"name": ind, "label": C.INDUSTRY_LABEL[ind]},
-                "selection": selection, "candidates": cands, "best_by_item": best, "meta": _meta()}
+                "selection": selection, "skipped_shared_sales": skipped, "warnings": warnings,
+                "candidates": cands, "best_by_item": best, "meta": _meta()}
     except CoreInputError as e:
         return _err(e)
 
@@ -361,6 +395,11 @@ def _risk_notes(r: pd.Series, industry: str, budget_check: dict | None, experien
         add("확인", "경쟁", f"유사업종 점포 중 프랜차이즈 비중이 {fr/sim*100:.1f}%입니다.", franchise_share=round(fr / sim, 4))
     if r["status_competition"] == STATUS_SMALL:
         add("확인", "표본", f"평균 유사업종 점포가 {sim}곳으로 적어 경쟁·매출·안정성 수치의 변동이 클 수 있습니다.", similar_avg=sim)
+    twins = _sales_twins(r)
+    if twins:
+        add("확인", "데이터", "서울시 추정매출이 " + ", ".join(f"{x['name']}({x['code']})" for x in twins)
+            + "와(과) 같은 값입니다. 매출 수치는 이웃 배후지와 함께 추정된 값으로 보세요.",
+            shared_with=[x["code"] for x in twins])
     if r["status_cost"] == STATUS_MISSING:
         add("확인", "비용", f"{r['gu_name']}에는 한국부동산원 집합상가 임대료 조사 상권이 없어 비용 점수를 중립 50점으로 두었습니다.")
     if budget_check and budget_check.get("status") == "부담 큼":

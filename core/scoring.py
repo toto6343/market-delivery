@@ -80,5 +80,12 @@ def score_table(industry: str) -> pd.DataFrame:
     order = t.sort_values(["total", "area_code"], ascending=[False, True]).index
     t.loc[order, "seoul_rank"] = np.arange(1, len(t) + 1)
     t["seoul_rank"] = t["seoul_rank"].astype(int)
+    # 서울시 추정매출은 이웃 배후지에 같은 값을 배정한 경우가 있다(2025년 매출액·건수가 완전히 같음).
+    # 이런 곳들을 "매출 공유 그룹"으로 묶는다. 그룹 대표 = 가장 작은 코드.
+    has = m["sales_amt_year"].notna()
+    key = m["sales_amt_year"].astype("Int64").astype(str) + "|" + m["sales_cnt_year"].astype("Int64").astype(str)
+    grp = m.loc[has].groupby(key[has])["area_code"].transform("min")
+    size = m.loc[has].groupby(key[has])["area_code"].transform("size")
+    t["sales_group"] = grp.where(size > 1).reindex(t.index).astype("Int64")
     return t.join(m[["stores_avg", "similar_avg", "franchise_avg", "open_year", "close_year",
                      "weekend_share", "night_share", "sales_q_count", "shops_202609"]])

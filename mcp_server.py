@@ -2,9 +2,11 @@
 
 실행 (stdio):           uv run python mcp_server.py
 실행 (streamable-http): uv run python mcp_server.py --http   → http://127.0.0.1:8000/mcp
+                        (MCP_HOST, MCP_PORT 환경변수로 변경)
 """
 from __future__ import annotations
 
+import os
 import sys
 from typing import Annotated, Any, Literal
 
@@ -79,4 +81,8 @@ def create_report(gu: Gu, industry: Industry,
 
 
 if __name__ == "__main__":
-    mcp.run("streamable-http" if "--http" in sys.argv else "stdio")
+    if "--http" in sys.argv:
+        mcp.run("streamable-http", host=os.environ.get("MCP_HOST", "127.0.0.1"),
+                port=int(os.environ.get("MCP_PORT", "8000")))
+    else:
+        mcp.run("stdio")

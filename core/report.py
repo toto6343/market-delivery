@@ -35,6 +35,9 @@ def render_markdown(inputs: dict, cmp_: dict, risks: dict) -> str:
     L.append("")
     L.append(f"> {C.DISCLAIMER}")
     L.append("")
+    for w in cmp_.get("warnings", []):
+        L.append(f"> ⚠️ {w}")
+        L.append("")
 
     L.append("## 1. 한눈에 보기")
     L.append("| 순위 | 상권배후지 | 행정동 | 총점 | 판정 | 구 내 순위 |")

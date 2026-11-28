@@ -25,6 +25,8 @@ SCENARIOS = [
      "input": {"gu": "성동구", "industry": "치킨", "budget_manwon": 4000, "experience": "없음"}},
     {"id": "S4", "title": "강남구 카페, 사용자가 지정한 3곳 비교(상·중·하위), 예산 6,000만원",
      "input": {"gu": "강남구", "industry": "카페", "budget_manwon": 6000, "area_codes": [3110991, 3110950, 3110962]}},
+    {"id": "S6", "title": "성동구 카페, 예산 5,000만원 (추정매출을 공유하는 마장역 2번·3번 중 한 곳만 후보)",
+     "input": {"gu": "성동구", "industry": "카페", "budget_manwon": 5000}},
     {"id": "S5", "title": "지원하지 않는 지역(송파구) → 명확한 거절",
      "input": {"gu": "송파구", "industry": "카페", "budget_manwon": 5000}},
 ]

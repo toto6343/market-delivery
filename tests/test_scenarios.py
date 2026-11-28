@@ -98,3 +98,16 @@ def test_search_regions_lists_scope():
 def test_llm_number_guard():
     assert llm.numbers_not_in("총점 72.8점, 매출 97.6", "총점 72.8 매출 97.6") == []
     assert llm.numbers_not_in("성공 확률 85%", "총점 72.8") == ["85"]
+
+
+def test_shared_sales_twins_not_both_auto_selected():
+    r = core.compare_regions("성동구", "카페")
+    codes = [c["area"]["code"] for c in r["candidates"]]
+    assert not {3110122, 3110123} <= set(codes)   # 마장역 2번·3번: 추정매출 동일
+    assert 3110123 in r["skipped_shared_sales"]
+
+
+def test_shared_sales_twins_warned_when_user_picks_both():
+    r = core.compare_regions(None, "카페", area_codes=[3110122, 3110123])
+    assert r["ok"] and len(r["warnings"]) == 1
+    assert r["candidates"][0]["sales_shared_with"]

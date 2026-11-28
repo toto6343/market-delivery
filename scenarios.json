@@ -89,7 +89,7 @@
             "risk_count": 2
           }
         ],
-        "report_sha256": "6c7d6a637b7f9086ddb89a9b9f424288eea3161ef902e8f2f74bdf10117d7cfa"
+        "report_sha256": "25069d2feebfe1d5272597ccecc03bdef03046ad23773e76847d31f83adea38f"
       }
     },
     {
@@ -180,7 +180,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "14c44ceb8b5b3889c2c22c8e1707c63138112768504aaf3ca8c455afae584f22"
+        "report_sha256": "cb1d8f10d87ca5a054a2982e65cea2c1eadff6cb9664dcec294a9538f48775d7"
       }
     },
     {
@@ -271,7 +271,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "a357e2113e3bb9ce3c782cc0f53c788073b3cdb3c31ef43a02914c1f31fe2b6f"
+        "report_sha256": "f869e725c5b236ccec3969578389222701700f06d44dc2ff2fd6fc7ed9d6fdce"
       }
     },
     {
@@ -367,6 +367,96 @@
           }
         ],
         "report_sha256": "82905fdec9382aafedabf1b7bc5217e2570fd860818102359978fea2f4ed5dcc"
+      }
+    },
+    {
+      "id": "S6",
+      "title": "성동구 카페, 예산 5,000만원 (추정매출을 공유하는 마장역 2번·3번 중 한 곳만 후보)",
+      "input": {
+        "gu": "성동구",
+        "industry": "카페",
+        "budget_manwon": 5000
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110122,
+            "name": "마장역 2번",
+            "total": 67.6,
+            "verdict": "추천",
+            "scores": {
+              "demand": 34.0,
+              "competition": 76.9,
+              "sales": 89.6,
+              "stability": 76.4,
+              "cost": 50.0,
+              "growth": 85.6
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110137,
+            "name": "성수초등학교",
+            "total": 66.0,
+            "verdict": "추천",
+            "scores": {
+              "demand": 97.6,
+              "competition": 14.3,
+              "sales": 81.1,
+              "stability": 75.7,
+              "cost": 50.0,
+              "growth": 85.9
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110119,
+            "name": "마장지하차도",
+            "total": 62.2,
+            "verdict": "추천",
+            "scores": {
+              "demand": 18.4,
+              "competition": 71.3,
+              "sales": 66.2,
+              "stability": 97.9,
+              "cost": 50.0,
+              "growth": 88.0
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 1
+          }
+        ],
+        "report_sha256": "627cf7a4ce7410b98394419c3a10038f493873eb1898b0fa1de9bd3d31fcd2f3"
       }
     },
     {

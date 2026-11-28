@@ -33,10 +33,18 @@ uv run python app.py
 ```powershell
 uv run python mcp_server.py
 ```
-→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다.
+→ MCP stdio 서버. `--http`를 붙이면 http://127.0.0.1:8000/mcp (streamable-http)로 뜹니다. 주소와 포트는 `MCP_HOST`, `MCP_PORT` 환경변수로 바꿀 수 있습니다.
 
 ```powershell
 uv run python -m pytest
+```
+
+CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행합니다 (`.github/workflows/test.yml`).
+
+배포 플랫폼이 pip를 쓰는 경우를 위해 실행용 의존성을 `requirements.txt`로 내보내 두었습니다(빌드·테스트 도구 제외). 의존성을 바꾼 뒤에는 다시 내보냅니다.
+
+```powershell
+uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o requirements.txt
 ```
 
 MCP 클라이언트(예: Claude Desktop) 설정 예시:
@@ -64,7 +72,9 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 
 모든 도구는 읽기 전용이고, 같은 입력이면 같은 결과를 돌려줍니다. 지원하지 않는 지역·업종은 `UNSUPPORTED_REGION` / `UNSUPPORTED_INDUSTRY` 오류로 응답합니다.
 
-## LLM 해석 (선택)
+## LLM 해석 (선택, 실제 API 호출 미검증)
+
+> 현재 상태: 키 없이 동작하는 경로와 "리포트에 없는 숫자 차단" 로직만 테스트로 검증했습니다. 실제 API 호출은 아직 확인하지 않았습니다.
 
 `.env.example`을 `.env`로 복사하고 `LLM_API_KEY`(필요하면 `LLM_MODEL`도)를 넣으면, 화면의 "AI 해석 덧붙이기"가 켜집니다.
 
