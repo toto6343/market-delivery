@@ -126,6 +126,15 @@ def _meta() -> dict:
 
 
 # ── 입력 검증 ─────────────────────────────────────────────
+ECHO_MAX = 30   # 오류 메시지에 되돌려 주는 입력값의 최대 글자 수
+
+
+def _echo(value: str) -> str:
+    """오류 메시지에 넣을 입력값. 길면 잘라서 응답·로그가 입력 크기만큼 커지지 않게 한다."""
+    v = re.sub(r"\s+", " ", str(value)).strip()
+    return v if len(v) <= ECHO_MAX else v[:ECHO_MAX] + "…"
+
+
 def _norm_gu(gu) -> str:
     if not isinstance(gu, str) or not gu.strip():
         raise CoreInputError("INVALID_INPUT", "지역(구)을 문자열로 입력하세요. 예: '마포구'")
@@ -135,7 +144,7 @@ def _norm_gu(gu) -> str:
         g += "구"
     if g not in C.SUPPORTED_GU:
         raise CoreInputError("UNSUPPORTED_REGION",
-                             f"'{gu}'은(는) 지원하지 않는 지역입니다. 지원 지역: {', '.join(C.SUPPORTED_GU)}",
+                             f"'{_echo(gu)}'은(는) 지원하지 않는 지역입니다. 지원 지역: {C.SUPPORTED_REGION_LABEL} (예: 마포구, 강남구)",
                              supported=list(C.SUPPORTED_GU))
     return g
 
@@ -145,9 +154,9 @@ def _norm_industry(industry) -> str:
         raise CoreInputError("INVALID_INPUT", "업종을 문자열로 입력하세요. 예: '카페'")
     key = industry.strip()
     if key not in C.INDUSTRY_ALIASES:
-        labels = sorted(set(C.INDUSTRY_LABEL.values()))
+        labels = list(C.INDUSTRY_LABEL.values())   # 화면과 같은 순서
         raise CoreInputError("UNSUPPORTED_INDUSTRY",
-                             f"'{industry}'은(는) 지원하지 않는 업종입니다. 지원 업종: {', '.join(labels)}",
+                             f"'{_echo(industry)}'은(는) 지원하지 않는 업종입니다. 지원 업종: {', '.join(labels)}",
                              supported=labels)
     return C.INDUSTRY_ALIASES[key]
 
@@ -193,7 +202,7 @@ def _row(area_code, industry: str) -> pd.Series:
     r = hit.iloc[0]
     if r["gu_name"] not in C.SUPPORTED_GU:
         raise CoreInputError("UNSUPPORTED_REGION",
-                             f"{code}({r['gu_name']})는 지원 지역이 아닙니다. 지원 지역: {', '.join(C.SUPPORTED_GU)}",
+                             f"{code}({r['gu_name']})는 지원 지역이 아닙니다. 지원 지역: {C.SUPPORTED_REGION_LABEL}",
                              supported=list(C.SUPPORTED_GU))
     return r
 
@@ -206,10 +215,30 @@ def _verdict(r: pd.Series) -> dict:
         return {"label": "판단 보류", "reason": f"{int(r['missing_count'])}개 항목의 데이터가 없습니다."}
     total = float(r["total"])
     if total >= C.VERDICT_RECOMMEND:
-        return {"label": "추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_RECOMMEND:g}점 이상)"}
-    if total >= C.VERDICT_CONDITIONAL:
-        return {"label": "조건부", "reason": f"총점 {total}점 ({C.VERDICT_CONDITIONAL:g}~{C.VERDICT_RECOMMEND:g}점)"}
-    return {"label": "비추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_CONDITIONAL:g}점 미만)"}
+        v = {"label": "추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_RECOMMEND:g}점 이상)"}
+    elif total >= C.VERDICT_CONDITIONAL:
+        v = {"label": "조건부", "reason": f"총점 {total}점 ({C.VERDICT_CONDITIONAL:g}~{C.VERDICT_RECOMMEND:g}점)"}
+    else:
+        v = {"label": "비추천", "reason": f"총점 {total}점 (기준 {C.VERDICT_CONDITIONAL:g}점 미만)"}
+    # 데이터 없는 항목(중립 50점)이 실제로 0~100 중 어떤 값이었어도 판정이 같은지 확인한다
+    missing = [k for k in C.ITEMS if r[f"status_{k}"] == STATUS_MISSING]
+    if missing:
+        half = sum(C.ITEMS[k]["weight"] for k in missing) * 50 / 100.0
+        lo, hi = round(total - half, 1), round(total + half, 1)
+        if _verdict_label(lo) != _verdict_label(hi):
+            names = ", ".join(C.ITEMS[k]["label"] for k in missing)
+            v["sensitive_to_missing"] = {"items": [C.ITEMS[k]["label"] for k in missing], "total_min": lo, "total_max": hi,
+                                         "labels": [_verdict_label(lo), _verdict_label(hi)]}
+            v["reason"] += (f". 단, {names} 데이터가 없어 중립 50점으로 계산했습니다. 실제 값에 따라 총점이 "
+                            f"{lo}~{hi}점, 판정이 '{_verdict_label(lo)}'부터 '{_verdict_label(hi)}'까지 달라질 수 있으니 "
+                            f"{names} 항목은 현장에서 꼭 확인하세요")
+    return v
+
+
+def _verdict_label(total: float) -> str:
+    if total >= C.VERDICT_RECOMMEND:
+        return "추천"
+    return "조건부" if total >= C.VERDICT_CONDITIONAL else "비추천"
 
 
 def _items(r: pd.Series) -> list[dict]:
@@ -292,6 +321,52 @@ def _sales_twins(r: pd.Series) -> list[dict]:
     return [{"code": int(x.area_code), "name": x.area_name, "gu": x.gu_name} for x in tw.itertuples()]
 
 
+@functools.lru_cache(maxsize=1)
+def _context_table() -> pd.DataFrame:
+    """참고 지표에 서울 전체 배후지 기준 백분위(0~100, 높을수록 많음)를 붙인 표."""
+    c = data.context().set_index("area_code").copy()
+    for col in ("facility_total", "apt_households", "apt_avg_price_won"):
+        c[f"{col}_pct"] = (c[col].rank(pct=True, method="average") * 100).round(1)
+    return c
+
+
+def _context(r: pd.Series) -> dict:
+    """참고 지표(점수 미반영). 상권변화지표는 행정동 단위라 같은 동의 배후지는 같은 값이다."""
+    t = _context_table()
+    code = int(r["area_code"])
+    if code not in t.index:
+        return {"used_in_score": False, "available": False}
+    x = t.loc[code]
+    q = int(x["context_quarter"])
+    change = None
+    if isinstance(x["change_code"], str) and x["change_code"]:
+        change = {"unit": "행정동", "dong": r["dong_name"], "code": x["change_code"], "name": x["change_name"],
+                  "meaning": C.CHANGE_MEANING.get(x["change_code"], ""),
+                  "op_months": int(x["op_months"]), "close_months": int(x["close_months"]),
+                  "seoul_op_months": int(x["seoul_op_months"]), "seoul_close_months": int(x["seoul_close_months"])}
+    apt = None
+    if not pd.isna(x["apt_households"]):
+        apt = {"households": int(x["apt_households"]), "households_pct": _py(x["apt_households_pct"]),
+               "avg_price_won": int(x["apt_avg_price_won"]), "avg_price_pct": _py(x["apt_avg_price_won_pct"]),
+               "avg_area_m2": _py(x["apt_avg_area_m2"])}
+    return {
+        "used_in_score": False, "available": True,
+        "basis": f"{q // 10}년 {q % 10}분기 기준",
+        "change": change,
+        "facilities": {"total": int(x["facility_total"]), "total_pct": _py(x["facility_total_pct"]),
+                       "subway": int(x["subway"]), "bus_stop": int(x["bus_stop"]),
+                       "schools": int(x["elementary"] + x["middle"] + x["high"]), "university": int(x["university"]),
+                       "gov": int(x["gov"]), "bank": int(x["bank"]),
+                       "hospital": int(x["hospital_general"] + x["hospital"]), "pharmacy": int(x["pharmacy"])},
+        "apartment": apt,
+        # 공실률: 한국부동산원 소규모 상가 조사 상권을 자치구로 묶은 2025년 4개 분기 평균(임대료와 같은 방식)
+        "vacancy": None if pd.isna(x["vacancy_gu_2025"]) else {
+            "unit": "자치구 평균", "gu": r["gu_name"], "rate_pct": _py(x["vacancy_gu_2025"]),
+            "seoul_rate_pct": _py(x["vacancy_seoul_2025"]), "survey_areas": x["vacancy_gu_areas"],
+            "basis": "2025년 4개 분기 평균"},
+    }
+
+
 def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dict:
     t = score_table(industry)
     gu_rank, gu_n = _rank_in_gu(r)
@@ -305,6 +380,7 @@ def _analysis(r: pd.Series, industry: str, budget, area_m2, area_assumed) -> dic
         "indicators": _indicators(r),
         "sales_shared_with": _sales_twins(r),
         "budget_check": _budget_check(r, industry, budget, area_m2, area_assumed),
+        "context": _context(r),
     }
 
 
@@ -315,7 +391,7 @@ def search_regions(gu: str | None = None, industry: str | None = None) -> dict:
     try:
         if gu is None:
             return {"ok": True, "supported_gu": list(C.SUPPORTED_GU),
-                    "supported_industries": sorted(set(C.INDUSTRY_LABEL.values())),
+                    "supported_industries": list(C.INDUSTRY_LABEL.values()),
                     "meta": _meta()}
         g = _norm_gu(gu)
         ind = _norm_industry(industry) if industry is not None else None
@@ -392,6 +468,12 @@ def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_code
             skipped = []
         rows = sorted(rows, key=lambda r: (-float(r["total"]), int(r["area_code"])))
         warnings = []
+        t_all = score_table(ind)
+        n_sales = int((t_all["status_sales"] != STATUS_MISSING).sum())
+        if n_sales / len(t_all) < C.INDUSTRY_COVERAGE_LOW:
+            warnings.append(f"{C.INDUSTRY_LABEL[ind]}은(는) 서울 상권배후지 {len(t_all):,}곳 중 {n_sales:,}곳"
+                            f"({n_sales / len(t_all) * 100:.0f}%)에만 매출 데이터가 있어 다른 업종보다 비교 대상이 적습니다. "
+                            "점수는 매출 데이터가 있는 곳 사이의 상대 순위로 보고, 후보 주변 상권도 현장에서 함께 확인하세요.")
         groups = [int(r["sales_group"]) for r in rows if not pd.isna(r["sales_group"])]
         for grp in sorted({x for x in groups if groups.count(x) > 1}):
             names = [f"{r['area_name']}({int(r['area_code'])})" for r in rows
@@ -401,6 +483,10 @@ def compare_regions(gu: str | None, industry: str, budget_manwon=None, area_code
         cands = []
         for i, r in enumerate(rows, 1):
             cands.append({"compare_rank": i, **_analysis(r, ind, budget, a_m2, assumed)})
+        sensitive = [c["area"]["name"] for c in cands if c["verdict"].get("sensitive_to_missing")]
+        if sensitive:
+            warnings.append(f"{', '.join(sensitive)}은(는) 데이터가 없는 항목 때문에 판정이 달라질 수 있습니다. "
+                            "판정 근거의 총점 범위를 확인하세요.")
         best = {}
         for key, cfg in C.ITEMS.items():
             scores = [(c["items"][list(C.ITEMS).index(key)]["score"], c["area"]["code"]) for c in cands]
@@ -425,6 +511,14 @@ CHECKLIST_INDUSTRY = {
     "커피-음료": ["좌석 수 대비 테이크아웃 비중과 피크 시간대 회전율을 현장에서 확인하세요."],
     "치킨전문점": ["배달 가능 권역과 배달앱 수수료·배달비 조건을 계약 전에 계산하세요."],
     "편의점": ["가맹본부의 근접 출점 기준과 기존 점포와의 거리를 확인하세요."],
+    "한식음식점": ["주방 배기·가스·급배수 설비 상태와, 건물 용도상 일반음식점 영업이 가능한지 확인하세요."],
+    "중식음식점": ["화구·배기 설비 용량과 배달 비중, 배달앱 수수료·배달비 조건을 계약 전에 계산하세요."],
+    "분식전문점": ["객단가가 낮아 회전율이 중요합니다. 점심·하교 시간대 유동 인구와 좌석·포장 동선을 현장에서 확인하세요."],
+    "호프-간이주점": ["야간 영업 소음 민원 이력과, 해당 층·건물에서 주점 영업이 가능한지(건물 용도) 확인하세요."],
+    "제과점": ["오븐 등 설비에 필요한 전력 용량과, 가까운 프랜차이즈 제과점과의 거리를 확인하세요."],
+    "패스트푸드점": ["가맹본부의 근접 출점 기준과 배달·포장 고객의 정차 가능 여부를 확인하세요."],
+    "미용실": ["급배수 설비와 예약 수요(주변 주거·직장 인구)를 확인하고, 미용업 영업 신고에 필요한 면허 요건을 준비하세요."],
+    "네일숍": ["환기 설비와 건물의 업종 제한 여부를 확인하고, 미용업(네일) 영업 신고에 필요한 면허 요건을 준비하세요."],
 }
 
 

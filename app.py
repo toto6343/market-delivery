@@ -19,7 +19,7 @@ from core import config as C  # noqa: E402
 from core import llm  # noqa: E402
 
 GU_CHOICES = list(C.SUPPORTED_GU)
-INDUSTRY_CHOICES = ["카페", "치킨", "편의점"]
+INDUSTRY_CHOICES = list(C.INDUSTRY_LABEL.values())
 EXP_CHOICES = ["(선택 안 함)", *C.EXPERIENCE_LEVELS]
 VERDICT_ICON = {"추천": "✅ 추천", "조건부": "🟡 조건부", "비추천": "⛔ 비추천", "판단 보류": "⚪ 판단 보류"}
 
@@ -33,16 +33,23 @@ def area_choices(gu: str, industry: str):
     return gr.update(choices=ch, value=[])
 
 
+def _change_label(c: dict) -> str:
+    """상권 변화 등급(참고 지표, 행정동 단위). 없으면 '-'."""
+    ch = (c.get("context") or {}).get("change")
+    return f"{ch['name']}({ch['code']})" if ch else "-"
+
+
 def _summary_df(cmp_: dict) -> pd.DataFrame:
     rows = []
     for c in cmp_["candidates"]:
         bc = c["budget_check"] or {}
-        # 휴대폰(375px)에서도 한 화면에 들어가도록 짧은 열 6개만 둔다. 행정동은 막대그래프 범례와 리포트에 있다
+        # 짧은 열만 둔다(휴대폰에서는 이 표 대신 후보 카드를 보여 준다). 행정동은 막대그래프 범례와 리포트에 있다
         rows.append({
             "순위": c["compare_rank"], "상권배후지": c["area"]["name"],
             "총점": c["total"], "판정": VERDICT_ICON.get(c["verdict"]["label"], c["verdict"]["label"]),
             "구 내": f"{c['rank']['gu_rank']}/{c['rank']['gu_n']}",
             "임대료": bc.get("status", "-"),
+            "상권 변화(참고)": _change_label(c),
         })
     return pd.DataFrame(rows)
 
@@ -159,7 +166,8 @@ def _chart_html(cmp_: dict) -> str:
             f'<div class="sw-card-total">{c["total"]}<small> 점</small></div></div>'
             f'<div class="sw-card-meta"><span>판정 <b>{esc(VERDICT_ICON.get(c["verdict"]["label"], c["verdict"]["label"]))}</b></span>'
             f'<span>구 내 <b>{c["rank"]["gu_rank"]}/{c["rank"]["gu_n"]}</b></span>'
-            f'<span>임대료 <b>{esc(bc.get("status", "-"))}</b></span></div></div>')
+            f'<span>임대료 <b>{esc(bc.get("status", "-"))}</b></span>'
+            f'<span>상권 변화(참고) <b>{esc(_change_label(c))}</b></span></div></div>')
     return (f"<style>{css}</style>"
             '<div class="sw-chart">'
             f'<div class="sw-cards" aria-label="후보 비교">{"".join(cards)}</div>'
@@ -169,8 +177,18 @@ def _chart_html(cmp_: dict) -> str:
             '<div class="sw-foot">* 데이터 없음(50점 처리) 또는 표본 적음. 막대에 마우스를 올리면 자세히 보입니다.</div></div></div>')
 
 
-def _notice(cmp_: dict) -> str:
-    lines = [f"ℹ️ {C.DISCLAIMER}"]
+def _steps_line(cmp_: dict, use_llm: bool) -> str:
+    """에이전트가 거친 처리 단계를 한 줄로 보여 준다(작동 방식 탭의 그림과 같은 순서)."""
+    cands = cmp_["candidates"]
+    seoul_n = cands[0]["rank"]["seoul_n"] if cands else 0
+    how = "직접 지정" if cmp_.get("selection") == "사용자 지정" else "구 안 총점 상위 자동 선정"
+    ai = "AI 해석 생성 중(아래)" if use_llm else "AI 해석 꺼짐"
+    return (f"🧭 **처리 단계:** ✓ 입력 확인 → ✓ 점수 계산(서울 {seoul_n:,}곳 중 상대 순위) → "
+            f"✓ 후보 {len(cands)}곳({how}) → ✓ 판정·위험 메모 → ✓ 리포트 → {ai}")
+
+
+def _notice(cmp_: dict, use_llm: bool = False) -> str:
+    lines = [_steps_line(cmp_, use_llm), f"ℹ️ {C.DISCLAIMER}"]
     lines += [f"⚠️ {w}" for w in cmp_.get("warnings", [])]
     if cmp_.get("skipped_shared_sales"):
         lines.append("ℹ️ 같은 추정매출을 공유해 후보에서 뺀 배후지: "
@@ -190,7 +208,7 @@ def _notice(cmp_: dict) -> str:
 
 
 ERROR_HINTS = {
-    "UNSUPPORTED_REGION": f"지원 지역은 {', '.join(GU_CHOICES)}입니다. 왼쪽 '지역'에서 골라 주세요.",
+    "UNSUPPORTED_REGION": f"지원 지역은 {C.SUPPORTED_REGION_LABEL}입니다. 왼쪽 '지역'에서 골라 주세요.",
     "UNSUPPORTED_INDUSTRY": f"지원 업종은 {', '.join(INDUSTRY_CHOICES)}입니다. 왼쪽 '업종'에서 골라 주세요.",
     "INVALID_INPUT": (f"예산은 {C.BUDGET_MIN_MANWON:,}~{C.BUDGET_MAX_MANWON:,}만원 사이 숫자로 넣고, "
                       "직접 비교는 2~3곳을 고르거나 비워 두세요. 면적은 10~1000㎡입니다."),
@@ -218,7 +236,7 @@ def run(gu, industry, budget, experience, area_codes, area_m2, use_llm):
         return _error_notice(r["error"]["code"], r["error"]["message"]), None, None, "", "", "", r, None
     cmp_ = r["comparison"]
     llm_md = "⏳ _AI 해석을 생성하는 중입니다… (점수·순위는 이미 나와 있습니다)_" if use_llm else ""
-    return (_notice(cmp_), _summary_df(cmp_), _score_styler(_score_df(cmp_)), _chart_html(cmp_),
+    return (_notice(cmp_, bool(use_llm)), _summary_df(cmp_), _score_styler(_score_df(cmp_)), _chart_html(cmp_),
             r["report_markdown"], llm_md, r, r)
 
 
@@ -232,17 +250,18 @@ def run_llm(state, use_llm, request: gr.Request = None):
     session = getattr(request, "session_hash", None)
     info = llm.interpret(state["report_markdown"], state["comparison"], session=session)
     if not info["used"]:
-        return f"⚠️ _AI 해석 없음: {info['status']}_"
+        return f"⚠️ _{info.get('user_message') or llm.user_message(info['status'])}_"
     cached = " · 캐시" if info.get("cached") else ""
     return (f"### AI 해석 ({info.get('provider')} · {info.get('model')}{cached})\n\n{info['text']}\n\n"
             f"_리포트 수치만 근거로 생성했고, 리포트에 없는 숫자가 나오면 자동으로 버립니다. {info['notice']}_")
 
 
-EXAMPLES = [  # scenarios.json의 S1·S2·S3·S6과 같은 입력
+EXAMPLES = [  # scenarios.json의 S1·S2·S3·S7·S9와 같은 입력 (지역 확대: 도봉구, 업종 확대: 한식)
     ["마포구", "카페", 3000, "1년 미만"],
     ["강남구", "편의점", 8000, "1~3년"],
     ["성동구", "치킨", 4000, "없음"],
-    ["성동구", "카페", 5000, EXP_CHOICES[0]],
+    ["도봉구", "카페", 5000, EXP_CHOICES[0]],
+    ["마포구", "한식", 6000, "없음"],
 ]
 
 AREA_HELP = ("**상권배후지란?** 서울시 상권분석서비스가 골목상권을 기준으로 나눈 생활권 단위입니다. "
@@ -252,6 +271,78 @@ AREA_HELP = ("**상권배후지란?** 서울시 상권분석서비스가 골목�
 def run_example(gu, industry, budget, experience, use_llm):
     """예시 버튼: 직접 지정 상권과 면적은 비우고 분석한다. AI 해석 체크 상태는 그대로 따른다."""
     return run(gu, industry, budget, experience, [], None, use_llm)
+
+
+_HOW_CSS = """
+.sw-how{--ink:#1f1f1e;--muted:#6b6b68;--line:#d9d9d5;--box:#f6f6f4;--code:#2a78d6;--ai:#7a5af5;
+  color:var(--ink);font-size:14px;line-height:1.55;max-width:980px}
+.dark .sw-how{--ink:#ededea;--muted:#a3a39f;--line:#45453f;--box:#262624;--code:#6ea8f0;--ai:#a993ff}
+.sw-how h3{margin:18px 0 8px;font-size:16px;color:var(--ink)}
+.sw-how p{margin:4px 0 10px;color:var(--ink)}
+.sw-how small{color:var(--muted)}
+.sw-flow{display:flex;align-items:stretch;gap:6px;flex-wrap:nowrap;margin:8px 0 4px}
+.sw-step{flex:1 1 0;min-width:0;background:var(--box);border:1px solid var(--line);border-top:3px solid var(--code);
+  border-radius:8px;padding:10px 10px 8px}
+.sw-step.ai{border-top-color:var(--ai);border-style:dashed;border-top-style:solid}
+.sw-step b{display:block;font-size:14px;margin-bottom:2px;color:var(--ink)}
+.sw-step span{display:block;font-size:12.5px;color:var(--muted)}
+.sw-arrow{align-self:center;color:var(--muted);font-size:18px;flex:0 0 auto}
+.sw-key{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+.sw-key i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.sw-roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw-role{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--box)}
+.sw-role ul{margin:4px 0 0;padding-left:18px}
+.sw-role li{margin:2px 0;color:var(--ink)}
+@media (max-width:640px){
+  .sw-flow{flex-direction:column}
+  .sw-arrow{transform:rotate(90deg);align-self:center;line-height:1}
+  .sw-roles{grid-template-columns:1fr}
+}
+"""
+
+_HOW_STEPS = [
+    ("1. 입력 확인", "지역·업종·예산이 지원 범위인지 확인", False),
+    ("2. 점수 계산", "서울 전체 같은 업종 배후지 안에서 6개 항목 상대 순위", False),
+    ("3. 후보 선정", "구 안 총점 상위 2~3곳 (또는 직접 지정)", False),
+    ("4. 판정·점검", "추천·조건부·비추천, 예산 대비 임대료, 위험 메모", False),
+    ("5. 리포트", "근거 수치, 상권 환경 참고 지표, 계약 전 확인 목록", False),
+    ("6. AI 해석 (선택)", "리포트를 쉬운 말로 풀이, 없는 숫자는 자동 폐기", True),
+]
+
+
+def _how_it_works_html() -> str:
+    """'작동 방식' 탭: 이용자에게 결과가 어떻게 만들어지는지 짧게 보여 준다(자세한 설계는 docs/ARCHITECTURE.md)."""
+    steps = []
+    for i, (title, desc, is_ai) in enumerate(_HOW_STEPS):
+        if i:
+            steps.append('<div class="sw-arrow" aria-hidden="true">→</div>')
+        steps.append(f'<div class="sw-step{" ai" if is_ai else ""}" role="listitem"><b>{html.escape(title)}</b>'
+                     f'<span>{html.escape(desc)}</span></div>')
+    weights = ", ".join(f"{v['label']} {v['weight']}" for v in C.ITEMS.values())
+    flow_label = "처리 순서: " + " → ".join(t for t, _, _ in _HOW_STEPS)
+    return (f"<style>{_HOW_CSS}</style><div class=\"sw-how\">"
+            "<h3>결과는 이렇게 만들어집니다</h3>"
+            "<p>모든 숫자는 미리 가공해 둔 공공데이터로 코드가 계산합니다. 같은 입력이면 언제나 같은 점수·순위·판정이 나옵니다.</p>"
+            f'<div class="sw-flow" role="list" aria-label="{html.escape(flow_label)}">{"".join(steps)}</div>'
+            '<div class="sw-key"><span><i style="background:var(--code)"></i>코드가 계산 (항상 같은 결과)</span>'
+            '<span><i style="background:var(--ai)"></i>AI가 문장으로 풀이 (선택, 기본 꺼짐)</span></div>'
+            "<h3>코드와 AI의 역할</h3><div class=\"sw-roles\">"
+            '<div class="sw-role"><b>코드가 하는 일</b><ul>'
+            f"<li>6개 항목 점수 (가중치: {html.escape(weights)})</li>"
+            f"<li>판정: {C.VERDICT_RECOMMEND:g}점 이상 추천, {C.VERDICT_CONDITIONAL:g}점 미만 비추천</li>"
+            "<li>예산 대비 임대료, 위험 메모, 계약 전 확인 목록</li>"
+            "<li>데이터가 없거나 표본이 적으면 그 사실을 표시</li>"
+            "<li>상권 환경 참고 지표(상권 변화, 집객시설, 아파트, 공실률)는 점수에 넣지 않고 리포트에 따로 표시</li></ul></div>"
+            '<div class="sw-role"><b>AI가 하는 일 / 하지 않는 일</b><ul>'
+            "<li>하는 일: 완성된 리포트를 3~5문장으로 풀어 씀</li>"
+            "<li>하지 않는 일: 점수·순위·판정을 바꾸거나 새 숫자를 만듦</li>"
+            "<li>리포트에 없는 숫자를 쓰면 그 해석은 자동으로 버림</li>"
+            "<li>AI가 꺼져 있거나 실패해도 결과는 그대로 나옴</li></ul></div></div>"
+            "<h3>같은 기능을 다른 에이전트에서도</h3>"
+            "<p>이 화면과 같은 계산을 MCP 도구 5개(search_regions, analyze_region, compare_regions, get_risk_notes, "
+            "create_report)로도 제공합니다. 화면과 MCP는 같은 core 함수를 불러 결과가 같습니다.</p>"
+            "<small>데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료, 소상공인 상가정보. "
+            "기준 연도·커버리지·원본 해시는 '데이터 현황' 탭에 있습니다.</small></div>")
 
 
 def status_markdown() -> str:
@@ -267,13 +358,25 @@ def status_markdown() -> str:
          "| 항목 | 가중치 | 방향 | 지표 | 구분 |", "|---|---|---|---|---|"]
     for it in d["items"]:
         L.append(f"| {it['label']} | {it['weight']} | {it['direction']} | {it['desc']} | {it['data_type']} |")
-    L += ["", "### 지원 범위별 데이터 커버리지",
-          "| 지역 | 업종 | 배후지 | 매출 있음 | 성장성 계산 | 표본 적음 | 매출 공유 | 임대료 |",
-          "|---|---|---|---|---|---|---|---|"]
+    labels = list(C.INDUSTRY_LABEL.values())
+    L += ["", f"### 지역별 데이터 커버리지 ({C.SUPPORTED_REGION_LABEL})",
+          "칸의 값은 업종별 **매출 데이터가 있는 배후지 수**입니다(성장성 계산 가능 수는 원본 결과 JSON의 coverage에 있음). "
+          "임대료가 없는 구는 비용 항목을 중립 50점과 '데이터 없음'으로 표시합니다.",
+          "", "| 지역 | 배후지 | " + " | ".join(labels) + " | 임대료 |", "|---" * (len(labels) + 3) + "|"]
+    by_gu: dict[str, dict] = {}
     for c in d["coverage"]:
-        rent = "있음" if c["rent_available"] else "없음(중립 50)"
-        L.append(f"| {c['gu']} | {c['industry']} | {c['areas']} | {c['with_sales']} | {c['with_growth']} | "
-                 f"{c['small_sample']} | {c['shared_sales']} | {rent} |")
+        by_gu.setdefault(c["gu"], {"areas": c["areas"], "rent": c["rent_available"]})[c["industry"]] = c
+    for gu, g in by_gu.items():
+        cells = " | ".join(str(g[x]["with_sales"]) for x in labels)
+        L.append(f"| {gu} | {g['areas']} | {cells} | {'있음' if g['rent'] else '없음(중립 50)'} |")
+    q = core.data.meta().get("context_quarter")
+    if q:
+        L += ["", "### 참고 지표 (점수 미반영)",
+              f"리포트의 '상권 환경' 표에 {q // 10}년 {q % 10}분기 기준으로 보여 줍니다(연 1회 갱신).",
+              "- 상권변화지표(행정동 단위): 운영·폐업 점포의 평균 영업 기간과 등급(다이나믹·상권확장·상권축소·정체)",
+              "- 집객시설(상권배후지 단위): 집객시설 수, 지하철역·버스정거장, 학교 등",
+              "- 아파트(상권배후지 단위): 세대 수, 평균 시가. 2곳은 데이터 없음",
+              "- 소규모 상가 공실률(한국부동산원, 자치구 평균, 2025년 4개 분기 평균). 도봉구는 조사 상권이 없어 데이터 없음"]
     L += ["", "### 판정 기준·가정값"]
     L += [f"- {k}: {v}" for k, v in d["thresholds"].items()]
     for a in d["assumptions"]:
@@ -294,8 +397,8 @@ def build() -> gr.Blocks:
     llm_ready = llm.is_configured()
     llm_label = "AI 해석 덧붙이기" + (f" ({llm.provider()} · {llm.model_name()})" if llm_ready
                                     else f" (꺼짐: {llm.config_problem()})")
-    with gr.Blocks(title="상권 비교 에이전트", analytics_enabled=False) as demo:
-        gr.Markdown("# 상권 비교 에이전트\n임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교합니다. "
+    with gr.Blocks(title=f"{C.AGENT_NAME} · {C.AGENT_TAGLINE}", analytics_enabled=False) as demo:
+        gr.Markdown(f"# {C.AGENT_NAME}\n**{C.AGENT_TAGLINE}** · 임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교합니다. "
                     "모든 숫자는 공공데이터로 코드가 계산합니다.")
         # 결과 컴포넌트를 먼저 만들고(render=False) 아래에서 배치한다 → 예시 버튼을 입력 바로 아래에 둘 수 있다
         notice = gr.Markdown(render=False)
@@ -313,8 +416,8 @@ def build() -> gr.Blocks:
         with gr.Tab("분석"):
             with gr.Row():
                 with gr.Column(scale=1, min_width=300):
-                    gu = gr.Dropdown(GU_CHOICES, value=GU_CHOICES[1], label="지역 (서울)")
-                    industry = gr.Radio(INDUSTRY_CHOICES, value="카페", label="업종")
+                    gu = gr.Dropdown(GU_CHOICES, value=C.DEFAULT_GU, label="지역 (서울 25개 구)")
+                    industry = gr.Dropdown(INDUSTRY_CHOICES, value="카페", label=f"업종 ({len(INDUSTRY_CHOICES)}개)")
                     budget = gr.Number(value=5000, label="예산 (만원)", minimum=C.BUDGET_MIN_MANWON,
                                        maximum=C.BUDGET_MAX_MANWON, precision=0)
                     experience = gr.Dropdown(EXP_CHOICES, value=EXP_CHOICES[0], label="창업·업종 경험 (선택)")
@@ -328,8 +431,9 @@ def build() -> gr.Blocks:
                     # 예시는 입력만 채우고, 분석과 AI 해석은 "분석하기"와 같은 순서로 이어서 실행한다
                     examples = gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience],
                                            cache_examples=False, label="예시 입력 (누르면 바로 분석)")
-                    gr.Markdown(f"지원 범위: {', '.join(GU_CHOICES)} × {', '.join(INDUSTRY_CHOICES)}\n\n"
-                                "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료\n\n" + AREA_HELP)
+                    gr.Markdown(f"지원 범위: {C.SUPPORTED_REGION_LABEL} × {', '.join(INDUSTRY_CHOICES)}\n\n"
+                                "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료. "
+                                "참고 지표(점수 미반영): 상권변화지표·집객시설·아파트·소규모 상가 공실률\n\n" + AREA_HELP)
                 with gr.Column(scale=2):
                     notice.render()
                     summary.render()
@@ -341,9 +445,11 @@ def build() -> gr.Blocks:
                         scores.render()
                     with gr.Tab("원본 결과(JSON)"):
                         raw.render()
+        with gr.Tab("작동 방식"):
+            gr.HTML(_how_it_works_html())
         with gr.Tab("데이터 현황"):
             gr.Markdown(status_markdown())
-        gr.Markdown(f"<small>{C.USAGE_NOTICE}</small>")
+        gr.Markdown(f"<small>{C.USAGE_NOTICE}<br>{C.AGENT_NAME} · 팀 {C.TEAM_NAME}</small>")
 
         # 화면 전용 이벤트는 API로 열지 않는다(외부 연동은 MCP 서버로만)
         for comp in (gu, industry):
@@ -370,5 +476,5 @@ if __name__ == "__main__":
         core.validate_data()
     except core.DataError as e:
         raise SystemExit(f"[데이터 오류] {e}")
-    build().launch(server_name=os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"),
-                   server_port=C.port_setting("GRADIO_SERVER_PORT", 7860))
+    host, port = C.app_bind()
+    build().launch(server_name=host, server_port=port)

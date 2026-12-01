@@ -1,5 +1,5 @@
 {
-  "build_version": "3",
+  "build_version": "4",
   "base_year": 2025,
   "growth_from_year": 2023,
   "stability_years": [
@@ -7,14 +7,88 @@
     2025
   ],
   "industries": {
-    "커피-음료": "카페",
-    "치킨전문점": "치킨",
-    "편의점": "편의점"
+    "커피-음료": {
+      "shop_level": "소",
+      "shop_names": [
+        "카페"
+      ]
+    },
+    "치킨전문점": {
+      "shop_level": "소",
+      "shop_names": [
+        "치킨"
+      ]
+    },
+    "편의점": {
+      "shop_level": "소",
+      "shop_names": [
+        "편의점"
+      ]
+    },
+    "한식음식점": {
+      "shop_level": "중",
+      "shop_names": [
+        "한식"
+      ]
+    },
+    "중식음식점": {
+      "shop_level": "중",
+      "shop_names": [
+        "중식"
+      ]
+    },
+    "분식전문점": {
+      "shop_level": "소",
+      "shop_names": [
+        "김밥/만두/분식"
+      ]
+    },
+    "호프-간이주점": {
+      "shop_level": "소",
+      "shop_names": [
+        "생맥주 전문",
+        "요리 주점"
+      ]
+    },
+    "제과점": {
+      "shop_level": "소",
+      "shop_names": [
+        "빵/도넛"
+      ]
+    },
+    "패스트푸드점": {
+      "shop_level": "소",
+      "shop_names": [
+        "버거",
+        "피자",
+        "토스트/샌드위치/샐러드"
+      ]
+    },
+    "미용실": {
+      "shop_level": "소",
+      "shop_names": [
+        "미용실"
+      ]
+    },
+    "네일숍": {
+      "shop_level": "소",
+      "shop_names": [
+        "네일숍"
+      ]
+    }
   },
   "rent_latest_period": "2026년 2분기",
   "shop_info_date": "2026-09",
   "area_count": 1071,
+  "context_quarter": 20254,
   "sources": [
+    {
+      "file": "임대동향 지역별 공실률(2024년3분기~)_소규모 상가.csv",
+      "kind": "공실률(소규모 상가)",
+      "encoding": "cp949",
+      "rows_used": 24,
+      "sha256": "875c16f700942bfff4d2f932b12d7ba71eba3697ae848ca00f0e27a8ebc9e106"
+    },
     {
       "file": "서울시 상권분석서비스(길단위인구-상권배후지).csv",
       "kind": "길단위인구(유동인구)",
@@ -30,11 +104,25 @@
       "sha256": "5fda9fecf73fd9f73a4e507ef34aeaf42e3613cb8a18cc498371b7be924c4723"
     },
     {
+      "file": "서울시 상권분석서비스(상권변화지표-행정동).csv",
+      "kind": "상권변화지표(행정동)",
+      "encoding": "cp949",
+      "rows_used": 425,
+      "sha256": "a70551323deff9224724b0f919485258f1fe61b8a3bb8f2cc2f55d62f313eb04"
+    },
+    {
       "file": "서울시 상권분석서비스(상주인구-상권배후지).csv",
       "kind": "상주인구",
       "encoding": "cp949",
       "rows_used": 23980,
       "sha256": "526f8f4001a04c413f0c47ef8656a9b81d9472ed9e866ab55a5bd9140f0d1a61"
+    },
+    {
+      "file": "서울시 상권분석서비스(아파트-상권배후지).csv",
+      "kind": "아파트",
+      "encoding": "cp949",
+      "rows_used": 1088,
+      "sha256": "ee37fca07d4866fa83891e6b50f56f1b37034f3888ce58c9bd7fc9e9c24630b1"
     },
     {
       "file": "임대동향 지역별 임대료(2024년3분기~)_소규모 상가.csv",
@@ -54,35 +142,35 @@
       "file": "서울시 상권분석서비스(점포-상권배후지)_2024년.csv",
       "kind": "점포",
       "encoding": "cp949",
-      "rows_used": 12909,
+      "rows_used": 46771,
       "sha256": "80e6118ea2411f35068261ca4a30f5387937ebf4064d5afe04447cabb9e53c96"
     },
     {
       "file": "서울시 상권분석서비스(점포-상권배후지)_2025년.csv",
       "kind": "점포",
       "encoding": "cp949",
-      "rows_used": 12884,
+      "rows_used": 46708,
       "sha256": "bd6e152517d46fae036c2c58313a005f5f127f99b0bf4ba84cf5b72ee8b31a01"
     },
     {
       "file": "서울시_상권분석서비스(점포-상권배후지)_2021년.csv",
       "kind": "점포",
       "encoding": "cp949",
-      "rows_used": 12912,
+      "rows_used": 46751,
       "sha256": "ac123df9f73cedf52dcccec084560327b4caa7b05a8b1327c83854f35f36b308"
     },
     {
       "file": "서울시_상권분석서비스(점포-상권배후지)_2022년.csv",
       "kind": "점포",
       "encoding": "cp949",
-      "rows_used": 12921,
+      "rows_used": 46800,
       "sha256": "fbac188ffe7d9df92e610b4fe82fa1e8dde3f719056dba6cb1186fc79359cd5f"
     },
     {
       "file": "서울시_상권분석서비스(점포-상권배후지)_2023년.csv",
       "kind": "점포",
       "encoding": "cp949",
-      "rows_used": 12925,
+      "rows_used": 46796,
       "sha256": "1dcf6e9ab43d918555ecc4ca122f3c84686937ac911802485d653f5878c96335"
     },
     {
@@ -93,38 +181,45 @@
       "sha256": "85e4883163dd376dd8a55ffbd9caf6e0210364f26a0f1c7842e8916513b77a11"
     },
     {
+      "file": "서울시 상권분석서비스(집객시설-상권배후지).csv",
+      "kind": "집객시설",
+      "encoding": "cp949",
+      "rows_used": 1090,
+      "sha256": "877527c745c5b4e48b0bb103e841aa495c502d046155e4131bb55f53d00124d8"
+    },
+    {
       "file": "서울시 상권분석서비스(추정매출-상권배후지)_2025년.csv",
       "kind": "추정매출",
       "encoding": "cp949",
-      "rows_used": 11748,
+      "rows_used": 40213,
       "sha256": "38e99c6bc9e6e5fa1a66e029c6e25c6084da0f2d5a4d9dd98fa1c80c5849299d"
     },
     {
       "file": "서울시_상권분석서비스(추정매출-상권배후지)_2021년.csv",
       "kind": "추정매출",
       "encoding": "cp949",
-      "rows_used": 12020,
+      "rows_used": 41181,
       "sha256": "459b74e93751578af0bc96e0103790efb2a6a00de4ab3aa99f0055f24429d6be"
     },
     {
       "file": "서울시_상권분석서비스(추정매출-상권배후지)_2023년.csv",
       "kind": "추정매출",
       "encoding": "cp949",
-      "rows_used": 11930,
+      "rows_used": 40864,
       "sha256": "737afae999759cd0e866b053903fa4bc66ef114e302be85637e5b73f21590cc0"
     },
     {
       "file": "����� ��Ǻм�����(��������-��ǹ�����)_2024��.csv",
       "kind": "추정매출",
       "encoding": "utf-8-sig",
-      "rows_used": 11848,
+      "rows_used": 40608,
       "sha256": "e0c41457f1b86e07ccf27ff864172061fef8418d1cd5e5c2acb27a4a99303010"
     },
     {
       "file": "�����_��Ǻм�����(��������-��ǹ�����)_2022��.csv",
       "kind": "추정매출",
       "encoding": "cp949",
-      "rows_used": 11987,
+      "rows_used": 41022,
       "sha256": "0b927b6ef5077502cb187f61ecb1f0ee0eb2d4db04a12d3d412112c8dadc5ef9"
     }
   ]

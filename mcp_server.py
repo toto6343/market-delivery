@@ -21,8 +21,8 @@ from pydantic import Field
 import core
 from core import config as C
 
-Gu = Annotated[str, Field(description="서울 자치구. 지원: 성동구, 마포구, 강남구 ('마포', '서울 마포구'도 가능)")]
-Industry = Annotated[str, Field(description="업종. 지원: 카페, 치킨, 편의점")]
+Gu = Annotated[str, Field(max_length=20, description="서울 자치구(25개 구 모두 지원). 예: '마포구', '마포', '서울 마포구'")]
+Industry = Annotated[str, Field(max_length=20, description=f"업종. 지원: {', '.join(C.INDUSTRY_LABEL.values())} ('중국집', '빵집', '네일' 같은 별칭도 가능)")]
 AreaCode = Annotated[int, Field(description="상권배후지 코드 (search_regions 결과의 code). 예: 3110579")]
 Budget = Annotated[float | None, Field(description=f"창업 예산(만원), {C.BUDGET_MIN_MANWON}~{C.BUDGET_MAX_MANWON:,}")]
 AreaM2 = Annotated[float | None, Field(description="예산 확인용 매장 면적(㎡, 10~1000). 생략 시 업종별 가정값 사용")]
@@ -32,10 +32,10 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotent
 
 mcp = MCPServer(
     name="sangwon-agent",
-    title="상권 분석 에이전트",
+    title=f"{C.AGENT_NAME} ({C.AGENT_TAGLINE})",
     version=C.CORE_VERSION,
     instructions=(
-        "서울 성동구·마포구·강남구의 카페·치킨·편의점 후보 상권을 비교합니다. "
+        "서울 25개 자치구의 11개 업종(카페·치킨·편의점·한식·중식·분식·호프·주점·제과점·패스트푸드·미용실·네일숍) 후보 상권을 비교합니다. "
         "모든 숫자는 도구가 고정된 공공데이터로 계산합니다. 도구 결과에 없는 수치를 만들지 마세요. "
         "점수는 성공 확률이 아니라 서울 전체 같은 업종 상권배후지 안의 상대 순위(0~100)입니다. "
         "보통 순서: search_regions → compare_regions 또는 create_report → 필요 시 get_risk_notes."
@@ -53,7 +53,8 @@ def search_regions(gu: Gu | None = None, industry: Industry | None = None) -> di
 @mcp.tool(annotations=READ_ONLY, structured_output=True)
 def analyze_region(area_code: AreaCode, industry: Industry, budget_manwon: Budget = None,
                    area_m2: AreaM2 = None) -> dict[str, Any]:
-    """상권배후지 1곳의 6개 항목(수요·경쟁·매출·안정성·비용·성장성) 점수, 총점, 판정, 근거 수치, 예산 대비 임대료를 돌려줍니다."""
+    """상권배후지 1곳의 6개 항목(수요·경쟁·매출·안정성·비용·성장성) 점수, 총점, 판정, 근거 수치, 예산 대비 임대료를 돌려줍니다.
+    context 필드에는 상권 환경 참고 지표(상권변화지표·집객시설·아파트·공실률)가 있으며, 점수에는 쓰이지 않았습니다(used_in_score=false)."""
     return core.analyze_region(area_code, industry, budget_manwon, area_m2)
 
 
@@ -62,7 +63,8 @@ def compare_regions(industry: Industry, gu: Gu | None = None, budget_manwon: Bud
                     area_codes: Annotated[list[int] | None, Field(min_length=2, max_length=3, description="직접 비교할 배후지 코드 2~3개. 생략하면 gu 안의 총점 상위 곳을 고름")] = None,
                     top_n: Annotated[int, Field(ge=2, le=3, description="자동 선정 시 후보 수(2~3)")] = 3,
                     area_m2: AreaM2 = None) -> dict[str, Any]:
-    """후보 상권 2~3곳을 비교합니다. area_codes를 주면 그 곳들을, 없으면 gu 안에서 총점 상위 top_n곳을 비교합니다."""
+    """후보 상권 2~3곳을 비교합니다. area_codes를 주면 그 곳들을, 없으면 gu 안에서 총점 상위 top_n곳을 비교합니다.
+    후보마다 점수·판정과 함께 점수 미반영 참고 지표(context)를 돌려줍니다."""
     return core.compare_regions(gu, industry, budget_manwon, area_codes, top_n, area_m2)
 
 
@@ -79,7 +81,7 @@ def create_report(gu: Gu, industry: Industry,
                   experience: Experience = None,
                   area_codes: Annotated[list[int] | None, Field(min_length=2, max_length=3, description="직접 비교할 배후지 코드 2~3개(선택)")] = None,
                   area_m2: AreaM2 = None) -> dict[str, Any]:
-    """후보 비교·점수·추천/비추천·근거·계약 전 확인할 점을 담은 Markdown 리포트를 만듭니다(LLM 없이 템플릿으로 생성).
+    """후보 비교·점수·추천/비추천·근거·상권 환경 참고 지표·계약 전 확인할 점을 담은 Markdown 리포트를 만듭니다(LLM 없이 템플릿으로 생성).
     report_markdown 필드를 그대로 보여 주면 됩니다."""
     return core.create_report(gu, industry, budget_manwon, experience, area_codes, area_m2, use_llm=False)
 

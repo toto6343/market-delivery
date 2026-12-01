@@ -46,7 +46,7 @@ def test_mcp_result_equals_core():
 def test_mcp_unsupported_region_is_clear_error():
     async def go():
         async with Client(mcp_server.mcp) as c:
-            return await c.call_tool("create_report", {"gu": "송파구", "industry": "카페", "budget_manwon": 5000})
+            return await c.call_tool("create_report", {"gu": "부산 해운대구", "industry": "카페", "budget_manwon": 5000})
     r = _run(go())
     assert r.structured_content["ok"] is False
     assert r.structured_content["error"]["code"] == "UNSUPPORTED_REGION"
@@ -69,7 +69,7 @@ def test_stdio_server_process():
             return names, r.structured_content
     names, sc = _run(go())
     assert names == TOOLS
-    assert sc["supported_gu"] == ["성동구", "마포구", "강남구"]
+    assert sc["supported_gu"] == list(core.config.SUPPORTED_GU) and len(sc["supported_gu"]) == 25
 
 
 def test_streamable_http_server_process():
@@ -173,7 +173,7 @@ def test_health_is_public_but_mcp_still_needs_token():
     try:
         _wait_port(port, proc)
         h = httpx.get(f"http://127.0.0.1:{port}/health", timeout=30)
-        assert h.status_code == 200 and h.json()["status"] == "ok" and h.json()["build_version"] == "3"
+        assert h.status_code == 200 and h.json()["status"] == "ok" and h.json()["build_version"] == "4"
         r = httpx.post(f"http://127.0.0.1:{port}/mcp", json={}, timeout=30,
                        headers={"accept": "application/json, text/event-stream"})
         assert r.status_code == 401
@@ -200,3 +200,7 @@ def test_http_refuses_short_token_on_public_bind():
         mcp_server.http_app("0.0.0.0", env)
     env["MCP_AUTH_TOKEN"] = "x" * 32
     assert mcp_server.http_app("0.0.0.0", env) is not None
+
+
+def test_mcp_server_title_has_agent_name():
+    assert mcp_server.mcp.title.startswith("상권배송")

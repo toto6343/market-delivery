@@ -89,7 +89,7 @@
             "risk_count": 5
           }
         ],
-        "report_sha256": "ac6b6474ae8c342fa42105918941bbba5826a9a7bfae7f9f3f780b52104e888e"
+        "report_sha256": "ce8f4ba2dd4440a9dffaf74172c292d30dfb2bcb673ebd5502e083a1996fdf81"
       }
     },
     {
@@ -180,7 +180,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "9ca1eee8748656b4550de7adedaa844f03f552629e3cffadbae184e8dada531c"
+        "report_sha256": "33744392ac655702bf40e7585980e8e716b74040219630816cbe330fffd0e406"
       }
     },
     {
@@ -271,7 +271,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "93bb7e5af2ce571009f993329106ad226b1e160fcfb608116b71303de633684d"
+        "report_sha256": "9614b9912fc5efa7fe47d49662166fdf203b27ce9c89790e3840079e8f822fa9"
       }
     },
     {
@@ -366,7 +366,7 @@
             "risk_count": 3
           }
         ],
-        "report_sha256": "fd38a69907e67330906d4a39b62d9d2da3e54e52439e09f349543da820a4755e"
+        "report_sha256": "ba76e62876662c72ee7fbc54ceef3cde120b31022836151d97589300224aede7"
       }
     },
     {
@@ -456,14 +456,285 @@
             "risk_count": 1
           }
         ],
-        "report_sha256": "beabb9c5fbce19691b1389ea1cd0bc5a448637ff76a482ef1ca2767e021582b7"
+        "report_sha256": "4ed61b56a92d56920186be5e59ddacfbabd9e033ca8af329d78c841d4dc63a81"
+      }
+    },
+    {
+      "id": "S7",
+      "title": "도봉구 카페, 예산 5,000만원 (임대료 데이터 없는 구: 비용 중립 50점 + 판정 범위 안내)",
+      "input": {
+        "gu": "도봉구",
+        "industry": "카페",
+        "budget_manwon": 5000
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110388,
+            "name": "도봉우체국",
+            "total": 65.0,
+            "verdict": "추천",
+            "scores": {
+              "demand": 63.0,
+              "competition": 92.9,
+              "sales": 57.7,
+              "stability": 61.4,
+              "cost": 50.0,
+              "growth": 55.7
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110399,
+            "name": "창2동주민센터",
+            "total": 62.7,
+            "verdict": "추천",
+            "scores": {
+              "demand": 97.2,
+              "competition": 80.8,
+              "sales": 8.2,
+              "stability": 95.4,
+              "cost": 50.0,
+              "growth": 36.4
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 3
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110390,
+            "name": "방학초등학교",
+            "total": 61.6,
+            "verdict": "추천",
+            "scores": {
+              "demand": 49.9,
+              "competition": 73.9,
+              "sales": 84.7,
+              "stability": 32.0,
+              "cost": 50.0,
+              "growth": 76.0
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "데이터 없음",
+              "growth": "정상"
+            },
+            "budget_status": "확인 불가",
+            "risk_count": 1
+          }
+        ],
+        "report_sha256": "fbfd41fd3abaec9223eee10522d9e4513ebf1a686414921d46a6886f2c5d85df"
+      }
+    },
+    {
+      "id": "S8",
+      "title": "송파구 치킨, 예산 4,000만원 (서울 25개 구 확대 후 지원)",
+      "input": {
+        "gu": "송파구",
+        "industry": "치킨",
+        "budget_manwon": 4000
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3111024,
+            "name": "경찰병원역 4번(건너말공원)",
+            "total": 77.1,
+            "verdict": "추천",
+            "scores": {
+              "demand": 71.7,
+              "competition": 72.4,
+              "sales": 90.8,
+              "stability": 66.4,
+              "cost": 87.0,
+              "growth": 70.8
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 4
+          },
+          {
+            "compare_rank": 2,
+            "code": 3111007,
+            "name": "석촌고분역 4번",
+            "total": 76.7,
+            "verdict": "추천",
+            "scores": {
+              "demand": 59.3,
+              "competition": 67.6,
+              "sales": 99.7,
+              "stability": 72.7,
+              "cost": 87.0,
+              "growth": 74.0
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 4
+          },
+          {
+            "compare_rank": 3,
+            "code": 3111014,
+            "name": "송파나루역 2번",
+            "total": 76.5,
+            "verdict": "추천",
+            "scores": {
+              "demand": 79.6,
+              "competition": 45.6,
+              "sales": 95.3,
+              "stability": 71.2,
+              "cost": 87.0,
+              "growth": 86.5
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 3
+          }
+        ],
+        "report_sha256": "a33d1a930e21e7af622b2a201566d73a669cd6735fcedae793df97f95b59b426"
+      }
+    },
+    {
+      "id": "S9",
+      "title": "마포구 한식, 예산 6,000만원, 경험 없음 (업종 확대 후 지원, 가정 면적 66㎡)",
+      "input": {
+        "gu": "마포구",
+        "industry": "한식",
+        "budget_manwon": 6000,
+        "experience": "없음"
+      },
+      "expected": {
+        "ok": true,
+        "candidates": [
+          {
+            "compare_rank": 1,
+            "code": 3110590,
+            "name": "만리재",
+            "total": 68.4,
+            "verdict": "추천",
+            "scores": {
+              "demand": 64.3,
+              "competition": 75.6,
+              "sales": 56.6,
+              "stability": 95.8,
+              "cost": 32.1,
+              "growth": 99.6
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 2,
+            "code": 3110586,
+            "name": "서울서부지방법원",
+            "total": 65.3,
+            "verdict": "추천",
+            "scores": {
+              "demand": 96.3,
+              "competition": 38.1,
+              "sales": 73.9,
+              "stability": 81.7,
+              "cost": 32.1,
+              "growth": 65.4
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          },
+          {
+            "compare_rank": 3,
+            "code": 3110589,
+            "name": "애오개역 3번",
+            "total": 63.7,
+            "verdict": "추천",
+            "scores": {
+              "demand": 41.5,
+              "competition": 81.9,
+              "sales": 56.5,
+              "stability": 86.0,
+              "cost": 32.1,
+              "growth": 99.9
+            },
+            "statuses": {
+              "demand": "정상",
+              "competition": "정상",
+              "sales": "정상",
+              "stability": "정상",
+              "cost": "정상",
+              "growth": "정상"
+            },
+            "budget_status": "부담 큼",
+            "risk_count": 2
+          }
+        ],
+        "report_sha256": "7e156d644aab54bf675b7b9ff0ed216c02d644cc0a6f6397d9d108b723a69ae2"
       }
     },
     {
       "id": "S5",
-      "title": "지원하지 않는 지역(송파구) → 명확한 거절",
+      "title": "지원하지 않는 지역(부산 해운대구) → 명확한 거절",
       "input": {
-        "gu": "송파구",
+        "gu": "부산 해운대구",
         "industry": "카페",
         "budget_manwon": 5000
       },

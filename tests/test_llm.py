@@ -137,3 +137,16 @@ def test_dotenv_read_once(monkeypatch, tmp_path):
     assert "LLM_TEST_NEW" not in os.environ
     monkeypatch.delenv("LLM_TEST_ONCE", raising=False)
     llm.reload_settings()
+
+
+@pytest.mark.parametrize("status,expect", [
+    ("LLM 오류 (HTTP 429)", "사용량 한도"),
+    ("LLM 오류 (HTTP 401)", "인증"),
+    ("LLM 연결 실패", "일시적으로 연결"),
+    ("이 화면의 시간당 AI 해석 한도 초과", "이 화면에서"),
+    ("리포트에 없는 숫자 포함으로 폐기: 99.9", "버렸습니다"),
+    ("LLM 꺼짐 (LLM_ENABLED=1 필요)", "설정되어 있지 않습니다"),
+])
+def test_user_message_is_plain(status, expect):
+    m = llm.user_message(status)
+    assert expect in m and "그대로 유효" in m and "HTTP" not in m and "LLM_" not in m

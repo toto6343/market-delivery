@@ -37,6 +37,11 @@ def rent_areas() -> pd.DataFrame:
     return _parquet("rent_areas")
 
 
+def context() -> pd.DataFrame:
+    """참고 지표(점수 미반영): 상권변화지표(행정동)·집객시설·아파트. 배후지 1행."""
+    return _parquet("context")
+
+
 @lru_cache(maxsize=None)
 def meta() -> dict:
     return json.loads((DATA_DIR / "meta.json").read_text(encoding="utf-8"))
@@ -49,6 +54,9 @@ REQUIRED = {
     "sales_yearly": {"area_code", "industry", "year", "sales_amt"},
     "rent_gu": {"gu_name", "rent_2025_avg"},
     "rent_areas": {"rent_area", "gu_name"},
+    "context": {"area_code", "change_code", "change_name", "op_months", "close_months", "seoul_op_months",
+                "seoul_close_months", "facility_total", "subway", "bus_stop", "apt_households", "apt_avg_price_won", "vacancy_gu_2025",
+                "vacancy_gu_areas", "vacancy_seoul_2025"},
 }
 
 

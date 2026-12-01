@@ -6,7 +6,59 @@ from . import config as C
 SOURCES = [
     "서울시 상권분석서비스: 상주인구·직장인구·길단위인구·점포·추정매출 (상권배후지 단위) — 수요·경쟁·매출·안정성·성장성",
     "한국부동산원 상업용부동산 임대동향조사 지역별 임대료(소규모 상가) — 비용 (상권→자치구 수작업 매핑 후 평균)",
+    "서울시 상권분석서비스: 상권변화지표(행정동)·집객시설·아파트 (2025년 4분기) — 상권 환경 참고 지표, 점수 미반영",
+    "한국부동산원 상업용부동산 임대동향조사 지역별 공실률(소규모 상가) — 상권 환경 참고 지표, 점수 미반영 (상권→자치구 평균)",
 ]
+
+
+def _won_eok(v: int) -> str:
+    return f"약 {v / 1e8:.1f}억 원"
+
+
+def _context_rows(cands: list[dict]) -> list[str]:
+    """상권 환경 참고 표. 모든 후보에 참고 지표가 없으면 빈 목록."""
+    ctxs = [c.get("context") or {} for c in cands]
+    if not any(x.get("available") for x in ctxs):
+        return []
+    basis = next(x["basis"] for x in ctxs if x.get("available"))
+    seoul = next((x["change"] for x in ctxs if x.get("change")), None)
+    vac_seoul = next((x["vacancy"]["seoul_rate_pct"] for x in ctxs if x.get("vacancy")), None)
+
+    def cell(x, fn):
+        try:
+            v = fn(x)
+        except (KeyError, TypeError):
+            v = None
+        return v if v is not None else "데이터 없음"
+
+    rows = [
+        ("상권 변화 (행정동 단위)", lambda x: f"{x['change']['name']}({x['change']['code']}) · {x['change']['dong']}"),
+        (f"운영 중 점포 평균 영업 기간 (서울 {seoul['seoul_op_months']}개월)" if seoul else "운영 중 점포 평균 영업 기간",
+         lambda x: f"{x['change']['op_months']}개월"),
+        (f"폐업 점포 평균 영업 기간 (서울 {seoul['seoul_close_months']}개월)" if seoul else "폐업 점포 평균 영업 기간",
+         lambda x: f"{x['change']['close_months']}개월"),
+        ("집객시설 수 (서울 백분위)", lambda x: f"{x['facilities']['total']}곳 ({x['facilities']['total_pct']})"),
+        ("지하철역 / 버스정거장", lambda x: f"{x['facilities']['subway']} / {x['facilities']['bus_stop']}"),
+        ("학교(초·중·고) / 대학교", lambda x: f"{x['facilities']['schools']} / {x['facilities']['university']}"),
+        ("아파트 세대 수 (서울 백분위)", lambda x: f"{x['apartment']['households']:,}세대 ({x['apartment']['households_pct']})"),
+        (f"소규모 상가 공실률 (자치구 평균, 서울 {vac_seoul}%)" if vac_seoul is not None else "소규모 상가 공실률 (자치구 평균)",
+         lambda x: f"{x['vacancy']['rate_pct']}%"),
+        ("아파트 평균 시가 (서울 백분위)", lambda x: f"{_won_eok(x['apartment']['avg_price_won'])} ({x['apartment']['avg_price_pct']})"),
+    ]
+    L = [f"### 상권 환경 (참고 지표, 점수 미반영 · {basis}, 연 1회 갱신)",
+         "| 지표 | " + " | ".join(c["area"]["name"] for c in cands) + " |", "|---|" + "---|" * len(cands)]
+    for label, fn in rows:
+        L.append(f"| {label} | " + " | ".join(str(cell(x, fn)) for x in ctxs) + " |")
+    codes = sorted({x["change"]["code"] for x in ctxs if x.get("change")})
+    if codes:
+        L.append("")
+        L.append("상권 변화 등급의 뜻 (서울시 상권분석서비스 정의 요약):")
+        L += [f"- {code} {C.CHANGE_MEANING[code]}" for code in codes if code in C.CHANGE_MEANING]
+    L.append("")
+    L.append("백분위는 서울 상권배후지 1,071곳 중 상대 위치(0~100, 높을수록 많거나 비쌈)입니다. "
+             "상권 변화는 행정동 단위, 공실률은 한국부동산원 조사 상권의 자치구 평균(2025년 4개 분기)이라 "
+             "같은 동·구의 후보는 값이 같습니다.")
+    return L
 
 
 def _fmt_raw(v, unit: str) -> str:
@@ -71,6 +123,10 @@ def render_markdown(inputs: dict, cmp_: dict, risks: dict) -> str:
             fl = [_fmt_raw(c["items"][i]["detail"]["floating_pop"], "명") for c in cands]
             L.append("| 수요 | 유동인구 (2025년 분기 평균, 수요 점수에 함께 반영) | " + " | ".join(fl) + " |")
     L.append("")
+    ctx = _context_rows(cands)
+    if ctx:
+        L += ctx
+        L.append("")
 
     L.append("## 3. 후보별 판단과 계약 전 확인할 점")
     for c in cands:

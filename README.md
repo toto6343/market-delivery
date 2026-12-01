@@ -1,8 +1,10 @@
-# 상권 비교 에이전트
+# 상권배송 · 후보 상권 비교 에이전트
+
+팀 **미래물류단** · 2026 Be My Agent 출품작
 
 임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교하는 도구입니다. 대상은 예비 창업자입니다.
 
-- **입력:** 지역(서울 성동구·마포구·강남구), 업종(카페·치킨·편의점), 예산(만원), 경험(선택)
+- **입력:** 지역(서울 25개 자치구), 업종 11개(카페·치킨·편의점·한식·중식·분식·호프·주점·제과점·패스트푸드·미용실·네일숍), 예산(만원), 경험(선택)
 - **출력:** 후보 2~3곳 비교, 6개 항목 점수, 추천·조건부·비추천 판정, 근거 수치, 계약 전 확인할 점
 - **원칙:**
   - 숫자는 코드가 고정 데이터로 계산합니다. LLM은 그 숫자를 해석만 하고, 없는 수치는 만들지 않습니다.
@@ -17,7 +19,7 @@
 | 화면 | `app.py` | Gradio 입력·결과 화면 |
 | 데이터 | `data/build/` | 가공 데이터(읽기 전용). `scripts/build_data.py`로 재생성 |
 
-출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다. 심사용 한 장 요약은 [docs/SUBMISSION_SUMMARY.md](docs/SUBMISSION_SUMMARY.md), 시연 대본은 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)에 있습니다.
+리포트에는 점수 외에 상권 환경 참고 지표(상권변화지표·집객시설·아파트, 점수 미반영)도 함께 나옵니다. 구성도와 처리 흐름은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다. 심사용 한 장 요약은 [docs/SUBMISSION_SUMMARY.md](docs/SUBMISSION_SUMMARY.md), 시연 대본은 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)에 있습니다.
 
 ## 실행
 
@@ -48,6 +50,22 @@ CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행하고,
 ```powershell
 uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o requirements.txt
 ```
+
+## 배포 체크리스트
+
+빌더 플랫폼 가이드(2026-12-04 공개 예정)를 보고 맞출 항목입니다.
+
+| 항목 | 값 |
+|---|---|
+| 설치 | `pip install -r requirements.txt` (또는 `uv sync --locked`) |
+| 화면 시작 명령 | `python app.py` |
+| 화면 주소·포트 | 플랫폼이 `PORT`를 주면 자동으로 `0.0.0.0:PORT`에 엽니다. 직접 정하려면 `GRADIO_SERVER_NAME`, `GRADIO_SERVER_PORT` |
+| MCP 서버(필요 시) | `python mcp_server.py --http`, `MCP_HOST`·`MCP_PORT`. 외부 주소로 열려면 `MCP_ALLOWED_HOSTS`와 32자 이상 `MCP_AUTH_TOKEN` 필수. 상태 확인 `GET /health` |
+| 비밀 값(플랫폼 비밀 설정에 등록) | `LLM_API_KEY`, `MCP_AUTH_TOKEN`(MCP를 외부에 열 때) |
+| 일반 설정 | `LLM_ENABLED=1`, `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MAX_CALLS_PER_HOUR`, `LLM_MAX_CALLS_PER_SESSION` (AI 해석을 쓸 때만) |
+| 함께 올려야 하는 파일 | `core/`, `app.py`, `mcp_server.py`, `data/build/`(Parquet 6개 + `meta.json`), `requirements.txt`. `data/raw/`는 필요 없음 |
+| 외부 네트워크 | 핵심 기능은 필요 없음. AI 해석을 켜면 제공자 API(api.openai.com 또는 api.anthropic.com)만 사용 |
+| 배포 후 확인 | 예시 버튼 "마포구 · 카페 · 3,000만원" → 마포역 4번 63.8 추천이 나오면 데이터와 계산이 정상입니다 |
 
 MCP 클라이언트(예: Claude Desktop) 설정 예시:
 

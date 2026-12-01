@@ -27,8 +27,14 @@ SCENARIOS = [
      "input": {"gu": "강남구", "industry": "카페", "budget_manwon": 6000, "area_codes": [3110991, 3110950, 3110962]}},
     {"id": "S6", "title": "성동구 카페, 예산 5,000만원 (추정매출을 공유하는 마장역 2번·3번 중 한 곳만 후보)",
      "input": {"gu": "성동구", "industry": "카페", "budget_manwon": 5000}},
-    {"id": "S5", "title": "지원하지 않는 지역(송파구) → 명확한 거절",
-     "input": {"gu": "송파구", "industry": "카페", "budget_manwon": 5000}},
+    {"id": "S7", "title": "도봉구 카페, 예산 5,000만원 (임대료 데이터 없는 구: 비용 중립 50점 + 판정 범위 안내)",
+     "input": {"gu": "도봉구", "industry": "카페", "budget_manwon": 5000}},
+    {"id": "S8", "title": "송파구 치킨, 예산 4,000만원 (서울 25개 구 확대 후 지원)",
+     "input": {"gu": "송파구", "industry": "치킨", "budget_manwon": 4000}},
+    {"id": "S9", "title": "마포구 한식, 예산 6,000만원, 경험 없음 (업종 확대 후 지원, 가정 면적 66㎡)",
+     "input": {"gu": "마포구", "industry": "한식", "budget_manwon": 6000, "experience": "없음"}},
+    {"id": "S5", "title": "지원하지 않는 지역(부산 해운대구) → 명확한 거절",
+     "input": {"gu": "부산 해운대구", "industry": "카페", "budget_manwon": 5000}},
 ]
 
 

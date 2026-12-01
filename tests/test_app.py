@@ -66,7 +66,8 @@ def test_score_cell_colors():
 def test_run_shows_llm_placeholder_then_llm_step_reports_status():
     *_, llm_md, raw, state = app.run("마포구", "카페", 5000, None, [], None, True)
     assert llm_md.startswith("⏳") and state is raw     # 화면 표시용과 서버 보관용은 같은 결과
-    assert "AI 해석 없음" in app.run_llm(state, True)    # 키가 없으니 상태만 보여 준다
+    out = app.run_llm(state, True)                      # 키가 없으니 쉬운 안내문만 보여 준다
+    assert "AI 해석이 설정되어 있지 않습니다" in out and "그대로 유효" in out and "LLM_" not in out
     assert app.run_llm(state, False) == ""
 
 
@@ -76,9 +77,9 @@ def test_run_rejects_single_area():
 
 
 def test_run_unsupported_message():
-    notice, summary, *_ = app.run("송파구", "카페", 5000, None, [], None, False)
+    notice, summary, *_ = app.run("부산 해운대구", "카페", 5000, None, [], None, False)
     assert notice.startswith("❌") and summary is None
-    assert "👉 지원 지역은 성동구, 마포구, 강남구" in notice
+    assert "👉 지원 지역은 서울 25개 자치구" in notice
 
 
 def test_run_empty_budget_gives_fix_hint():
@@ -88,7 +89,8 @@ def test_run_empty_budget_gives_fix_hint():
 
 def test_summary_table_is_compact_for_mobile():
     _, summary, *_ = app.run("마포구", "카페", 5000, None, [], None, False)
-    assert list(summary.columns) == ["순위", "상권배후지", "총점", "판정", "구 내", "임대료"]
+    assert list(summary.columns) == ["순위", "상권배후지", "총점", "판정", "구 내", "임대료", "상권 변화(참고)"]
+    assert list(summary["상권 변화(참고)"]) == ["정체(HH)", "상권축소(HL)", "다이나믹(LL)"]
 
 
 def test_examples_match_scenarios():
@@ -171,3 +173,27 @@ def test_chart_has_text_summary_for_screen_readers():
     c = r["comparison"]["candidates"][0]
     assert f"1위 {c['area']['name']}: 총점 {c['total']}" in html_
     assert "수요" in app._chart_summary(r["comparison"]) and "성장성" in app._chart_summary(r["comparison"])
+
+
+def test_notice_shows_processing_steps():
+    notice, *_ = app.run("마포구", "카페", 3000, None, [], None, False)
+    assert "처리 단계" in notice and "서울 1,071곳" in notice and "후보 3곳(구 안 총점 상위 자동 선정)" in notice
+    assert "AI 해석 꺼짐" in notice
+    notice, *_ = app.run("마포구", "카페", 3000, None, [], None, True)
+    assert "AI 해석 생성 중" in notice
+
+
+def test_how_it_works_tab():
+    h = app._how_it_works_html()
+    for word in ("입력 확인", "점수 계산", "후보 선정", "판정", "리포트", "AI 해석", "MCP"):
+        assert word in h
+    assert "60점 이상 추천" in h and ".dark .sw-how" in h and "max-width:640px" in h
+    demo = app.build()
+    assert any(getattr(b, "label", None) == "작동 방식" for b in demo.blocks.values())
+
+
+def test_agent_and_team_names_shown():
+    demo = app.build()
+    assert demo.title.startswith("상권배송")
+    texts = " ".join(str(getattr(b, "value", "")) for b in demo.blocks.values() if isinstance(b, app.gr.Markdown))
+    assert "# 상권배송" in texts and "팀 미래물류단" in texts

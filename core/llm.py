@@ -44,7 +44,9 @@ SYSTEM_PROMPT = (
     "당신은 예비 창업자에게 상권 비교 결과를 설명하는 분석가입니다. "
     "주어진 리포트의 점수와 수치만 근거로 3~5문장의 한국어 해석을 씁니다. "
     "리포트에 없는 숫자, 매출 예측, 성공 확률은 쓰지 않습니다. 숫자를 인용할 때는 리포트 표기 그대로 씁니다. "
-    "점수는 같은 업종 안의 상대 순위라는 점을 잊지 마세요."
+    "점수는 같은 업종 안의 상대 순위라는 점을 잊지 마세요. "
+    "'상권 환경(참고 지표, 점수 미반영)' 표의 값(상권 변화, 집객시설, 아파트, 공실률)은 점수·판정에 쓰이지 않았으므로, "
+    "점수나 판정의 이유로 설명하지 말고 계약 전에 참고할 배경 정보로만 언급하세요."
 )
 
 
@@ -200,9 +202,34 @@ def numbers_not_in(text: str, source: str) -> list[str]:
     return sorted({n for n in _NUM.findall(text) if n.replace(",", "") not in src})
 
 
+_STILL_VALID = " 점수·순위·판정과 리포트는 AI와 관계없이 그대로 유효합니다."
+
+
+def user_message(status: str) -> str:
+    """화면에 보여 줄 쉬운 안내문. 기술적인 상태(status)는 결과 JSON과 로그에만 남긴다."""
+    if status.startswith("LLM 오류 (HTTP 429"):
+        msg = "AI 서비스의 사용량 한도에 걸려 지금은 AI 해석을 만들 수 없습니다. 잠시 뒤 다시 시도해 주세요."
+    elif status.startswith(("LLM 오류 (HTTP 401", "LLM 오류 (HTTP 403")):
+        msg = "AI 서비스 인증에 실패해 AI 해석을 만들 수 없습니다(운영자 설정 확인 필요)."
+    elif status.startswith("LLM 오류 (HTTP 5") or status == "LLM 연결 실패":
+        msg = "AI 서비스에 일시적으로 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요."
+    elif status.startswith("LLM 오류"):
+        msg = "AI 서비스 요청이 처리되지 않아 AI 해석을 만들 수 없습니다."
+    elif "한도 초과" in status:
+        msg = ("이 화면에서 한 시간에 요청할 수 있는 AI 해석 횟수를 넘었습니다." if "이 화면" in status
+               else "서버의 시간당 AI 해석 횟수를 넘었습니다.") + " 잠시 뒤 다시 시도해 주세요."
+    elif status.startswith("리포트에 없는 숫자"):
+        msg = "AI가 리포트에 없는 숫자를 써서, 잘못된 정보를 막기 위해 그 해석을 버렸습니다."
+    elif status in ("LLM 응답 거절", "LLM 콘텐츠 필터로 중단", "LLM 응답이 비어 있음", "LLM 응답 없음"):
+        msg = "AI가 이번 요청에 대한 해석을 만들지 못했습니다."
+    else:  # 꺼짐·키 없음·설정 문제
+        msg = "AI 해석이 설정되어 있지 않습니다."
+    return msg + _STILL_VALID
+
+
 def _result(used: bool, status: str, text: str | None = None, cached: bool = False) -> dict:
     return {"used": used, "status": status, "text": text, "provider": provider(), "model": model_name(),
-            "cached": cached, "notice": AI_NOTICE}
+            "cached": cached, "notice": AI_NOTICE, "user_message": None if used else user_message(status)}
 
 
 _cache: OrderedDict[str, str] = OrderedDict()

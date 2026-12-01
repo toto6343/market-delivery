@@ -57,7 +57,7 @@ def test_weights_sum_100():
 
 
 def test_missing_rent_is_neutral_50_with_flag():
-    # 도봉구: 소규모 상가 임대료 조사 상권 없음 (지원 지역은 아니지만 점수 비교 집단에는 포함)
+    # 도봉구: 소규모 상가 임대료 조사 상권 없음 → 비용 항목 중립 50 + '데이터 없음'
     t = score_table("치킨전문점")
     dobong = t[t["gu_name"] == "도봉구"]
     assert len(dobong) > 0
@@ -82,13 +82,13 @@ def test_scores_in_range_and_items_complete():
 
 
 @pytest.mark.parametrize("call,code", [
-    (lambda: core.compare_regions("송파구", "카페"), "UNSUPPORTED_REGION"),
+    (lambda: core.compare_regions("부산 해운대구", "카페"), "UNSUPPORTED_REGION"),
+    (lambda: core.compare_regions("경기 성남시", "카페"), "UNSUPPORTED_REGION"),
     (lambda: core.compare_regions("마포구", "피자"), "UNSUPPORTED_INDUSTRY"),
     (lambda: core.compare_regions("마포구", "카페", budget_manwon=-5), "INVALID_INPUT"),
     (lambda: core.compare_regions("마포구", "카페", budget_manwon="많음"), "INVALID_INPUT"),
     (lambda: core.compare_regions("마포구", "카페", top_n=5), "INVALID_INPUT"),
     (lambda: core.compare_regions(None, "카페", area_codes=[3110991]), "INVALID_INPUT"),
-    (lambda: core.analyze_region(3110001, "카페"), "UNSUPPORTED_REGION"),   # 종로구
     (lambda: core.analyze_region(9999999, "카페"), "UNKNOWN_AREA"),
     (lambda: core.analyze_region("abc", "카페"), "INVALID_INPUT"),
     (lambda: core.get_risk_notes(3110131, "치킨", experience="10년"), "INVALID_INPUT"),
@@ -105,10 +105,39 @@ def test_region_name_normalization():
         assert core.search_regions(g)["gu"] == "마포구"
 
 
+def test_all_seoul_districts_supported():
+    assert len(C.SUPPORTED_GU) == 25 and len(set(C.SUPPORTED_GU)) == 25
+    assert set(C.SUPPORTED_GU) == set(core.data.areas()["gu_name"])   # 데이터의 구와 정확히 일치
+
+
+@pytest.mark.parametrize("industry", list(C.INDUSTRY_LABEL.values()))
+def test_every_district_gives_full_comparison(industry):
+    for gu in C.SUPPORTED_GU:
+        r = core.compare_regions(gu, industry, 5000)
+        assert r["ok"], (gu, r.get("error"))
+        assert len(r["candidates"]) == C.COMPARE_MAX, gu
+        assert all(c["area"]["gu"] == gu for c in r["candidates"]), gu
+
+
+def test_newly_opened_area_code_works():
+    assert core.analyze_region(3110001, "카페")["ok"]          # 종로구 (확대 전에는 거절)
+
+
+def test_missing_item_verdict_range_is_reported():
+    r = core.compare_regions("도봉구", "카페", 5000)          # 도봉구는 임대료 데이터 없음
+    v = r["candidates"][0]["verdict"]
+    s = v["sensitive_to_missing"]
+    assert s["items"] == ["비용"] and s["total_min"] < C.VERDICT_RECOMMEND <= s["total_max"]
+    assert "현장에서 꼭 확인" in v["reason"] and any("판정이 달라질 수" in w for w in r["warnings"])
+    # 임대료가 있는 구의 기존 결과에는 붙지 않는다
+    m = core.compare_regions("마포구", "카페", 3000)
+    assert not any(c["verdict"].get("sensitive_to_missing") for c in m["candidates"])
+
+
 def test_search_regions_lists_scope():
     r = core.search_regions()
     assert r["supported_gu"] == list(C.SUPPORTED_GU)
-    assert set(r["supported_industries"]) == {"카페", "치킨", "편의점"}
+    assert set(r["supported_industries"]) == set(C.INDUSTRY_LABEL.values()) and len(r["supported_industries"]) == 11
 
 
 def test_llm_number_guard():
@@ -190,7 +219,7 @@ def test_unexpected_error_returns_internal_error(monkeypatch):
 
 def test_data_validation_passes():
     info = core.validate_data()
-    assert info["area_count"] == 1071 and info["build_version"] == "3"
+    assert info["area_count"] == 1071 and info["build_version"] == "4"
 
 
 def test_llm_base_url_ignores_other_programs_env(monkeypatch):
@@ -246,3 +275,73 @@ def test_llm_interpret_flow_with_fake_provider(monkeypatch):
     assert llm.interpret("총점 99.9", {})["used"] is False   # 리포트에 없는 숫자 → 폐기
     llm._calls.clear()
     llm.clear_cache()
+
+
+def test_context_is_reference_only_and_complete():
+    """참고 지표(상권변화지표·집객시설·아파트)는 모든 배후지에 붙고, 점수에는 쓰지 않는다."""
+    c = core.data.context()
+    assert len(c) == 1071 and c["area_code"].is_unique
+    assert c["change_code"].notna().all() and set(c["change_code"]) <= set(C.CHANGE_MEANING)
+    assert (c["context_quarter"] == 20254).all()
+    assert c["apt_households"].isna().sum() == 2             # 아파트 데이터 없는 배후지 2곳
+    r = core.compare_regions("마포구", "카페", 3000)
+    x = r["candidates"][0]["context"]
+    assert x["used_in_score"] is False and x["available"] and x["basis"] == "2025년 4분기 기준"
+    assert x["change"]["unit"] == "행정동" and x["change"]["dong"] == r["candidates"][0]["area"]["dong"]
+    assert 0 <= x["facilities"]["total_pct"] <= 100
+
+
+def test_context_in_report_with_missing_marked():
+    md = core.create_report("마포구", "카페", 3000, None, None, None, use_llm=False)["report_markdown"]
+    assert "### 상권 환경 (참고 지표, 점수 미반영" in md and "상권 변화 등급의 뜻" in md
+    # 3111002(강남자동차검사소)는 아파트 데이터가 없다 → 그 칸만 "데이터 없음"
+    r = core.create_report("강남구", "카페", 6000, None, [3111002, 3110991], None, use_llm=False)
+    assert r["ok"], r.get("error")
+    cand = {c["area"]["code"]: c for c in r["comparison"]["candidates"]}
+    assert cand[3111002]["context"]["apartment"] is None and cand[3110991]["context"]["apartment"] is not None
+    row = next(l for l in r["report_markdown"].splitlines() if l.startswith("| 아파트 세대 수"))
+    assert row.count("데이터 없음") == 1
+
+
+def test_vacancy_is_gu_average_reference():
+    c = core.data.context().merge(core.data.areas()[["area_code", "gu_name"]], on="area_code")
+    assert c.loc[c["gu_name"] == "도봉구", "vacancy_gu_2025"].isna().all()        # 조사 상권 없음
+    assert c.loc[c["gu_name"] != "도봉구", "vacancy_gu_2025"].notna().all()
+    assert (c.groupby("gu_name")["vacancy_gu_2025"].nunique(dropna=False) == 1).all()  # 구 안에서는 같은 값
+    v = core.compare_regions("마포구", "카페", 3000)["candidates"][0]["context"]["vacancy"]
+    assert v["unit"] == "자치구 평균" and 0 <= v["rate_pct"] <= 100 and v["seoul_rate_pct"] == 5.72
+    assert core.compare_regions("도봉구", "카페", 5000)["candidates"][0]["context"]["vacancy"] is None
+
+
+def test_app_bind_respects_platform_port():
+    assert C.app_bind({}) == ("127.0.0.1", 7860)                       # 로컬 기본
+    assert C.app_bind({"PORT": "8080"}) == ("0.0.0.0", 8080)            # 배포 플랫폼이 PORT를 줄 때
+    assert C.app_bind({"PORT": "8080", "GRADIO_SERVER_PORT": "9000",
+                       "GRADIO_SERVER_NAME": "127.0.0.1"}) == ("127.0.0.1", 9000)   # 명시 설정 우선
+    with pytest.raises(SystemExit, match="PORT"):
+        C.app_bind({"PORT": "abc"})
+
+
+def test_every_industry_has_config_and_full_report():
+    """업종을 추가할 때 빠뜨리기 쉬운 업종별 설정(가정 면적·확인 목록)과 리포트 생성을 모든 업종에서 확인한다."""
+    from core.tools import CHECKLIST_INDUSTRY
+    assert set(C.INDUSTRY_LABEL) == set(C.DEFAULT_AREA_M2) == set(CHECKLIST_INDUSTRY)
+    for label in C.INDUSTRY_LABEL.values():
+        r = core.create_report("마포구", label, 5000, None, None, None, use_llm=False)
+        assert r["ok"], (label, r.get("error"))
+        assert len(r["comparison"]["candidates"]) == C.COMPARE_MAX
+
+
+def test_low_coverage_industry_warning_only_for_nail():
+    nail = core.compare_regions("강남구", "네일숍", 5000)
+    assert any("매출 데이터가 있어 다른 업종보다 비교 대상이 적습니다" in w for w in nail["warnings"])
+    for label in C.INDUSTRY_LABEL.values():
+        if label == "네일숍":
+            continue
+        r = core.compare_regions("강남구", label, 5000)
+        assert not any("비교 대상이 적습니다" in w for w in r["warnings"]), label
+
+
+def test_error_message_echo_is_truncated():
+    msg = core.compare_regions("가" * 500, "카페")["error"]["message"]
+    assert len(msg) < 120 and "…" in msg
