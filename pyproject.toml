@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "gradio>=6.32.0",
     "mcp>=2.3.0",
-    "pandas>=3.1.1",
+    "pandas>=3.1.2",
     "pyarrow>=26.0.1",
 ]
 

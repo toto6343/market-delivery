@@ -134,7 +134,7 @@ packaging==26.4
     #   gradio
     #   gradio-client
     #   huggingface-hub
-pandas==3.1.1
+pandas==3.1.2
     # via
     #   gradio
     #   sangwon-agent
