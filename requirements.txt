@@ -71,7 +71,7 @@ hf-xet==1.8.0 ; platform_machine == 'AMD64' or platform_machine == 'ARM64' or pl
     # via huggingface-hub
 httpcore==1.0.9
     # via httpx
-httpcore2==2.16.2 ; sys_platform != 'emscripten'
+httpcore2==2.17.0 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.29.0
     # via
