@@ -69,6 +69,7 @@
 | 업종 데이터 부족 안내 | 매출 데이터가 있는 배후지가 60% 미만인 업종(현재 네일숍)은 비교 결과에 안내 | `test_low_coverage_industry_warning_only_for_nail` | 완료 |
 | 화면 사용성·접근성 | 면적 입력 10~1000㎡ 제한, 예시 버튼도 AI 해석 체크를 따름, 막대그래프 내용을 화면 낭독기용 문장으로 제공 | `test_area_input_limited_in_ui`, `test_example_click_runs_analysis_then_llm_step`, `test_example_respects_llm_checkbox`, `test_chart_has_text_summary_for_screen_readers` | 완료 |
 | 동시 접속 대비 | 화면 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건, 잘못된 포트 값이면 시작 거부 | `test_queue_and_concurrency_limits`, `test_int_and_port_settings` | 완료 (부하 시험은 안 함) |
+| Be My Agent Builder 배포 | `Dockerfile`(Git 소스 빌드), `.dockerignore` 허용 목록, MCP 플랫폼 모드(`MCP_PLATFORM=1`: stateless, 호스트 검사 끔, 본문 64KB), Agent 지시문·확인 입력(`docs/BUILDER_SETUP.md`) | `test_platform_mode_serves_tools_behind_gateway`, `test_dockerfile_matches_builder_requirements`, 컨테이너 파일만으로 서버 기동 확인 | 코드 완료, **Builder 등록·검수·배포는 사용자 진행** |
 | 배포 플랫폼 포트 | `config.app_bind`: `PORT`가 있으면 `0.0.0.0:PORT`, 명시 설정(`GRADIO_SERVER_*`) 우선. README "배포 체크리스트" | `test_app_bind_respects_platform_port` | 완료 (빌더 가이드 확인 후 조정) |
 
 ## 3. 구성

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>2026 비 마이 에이전트 공모전 기획(제안)서 - 미래물류단 상권배송</title>
+<style>
+@page { size: A4; margin: 13mm 13mm; }
+body { font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: #111; font-size: 9.3pt; line-height: 1.48; margin: 0; }
+h1 { text-align: center; font-size: 17pt; margin: 0 0 10px; letter-spacing: -0.02em; }
+.notes { font-size: 8.6pt; color: #333; margin: 0 0 10px; padding: 0; list-style: none; }
+.notes li::before { content: "· "; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { border: 1px solid #111; padding: 7px 9px; vertical-align: top; }
+th { width: 23%; background: #f2f2f2; text-align: left; font-weight: 700; vertical-align: middle; }
+tr, td, th { break-inside: auto; page-break-inside: auto; }
+td li, td p, .sc { break-inside: avoid; }
+td p { margin: 0 0 4px; }
+td ul, td ol { margin: 2px 0 4px; padding-left: 18px; }
+td li { margin: 1px 0; }
+.label { font-weight: 700; margin-top: 6px; }
+.label:first-child { margin-top: 0; }
+.todo { background: #fff3b0; padding: 0 3px; }
+.sc { margin: 0 0 7px; }
+.sc .k { font-weight: 700; }
+.exp { padding-left: 18px; }
+small { color: #444; }
+code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; padding: 0 2px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>2026 비 마이 에이전트 공모전 기획(제안)서</h1>
+<ul class="notes">
+<li>작성한 뒤 PDF로 저장해 공모전 페이지에 제출합니다.</li>
+<li>비밀번호, API 키, 토큰은 적지 마세요.</li>
+<li>외부 코드·데이터·도구 사용 내역과 기존 작품의 개선 내용은 증빙·설명 자료(PDF)로 따로 냅니다.</li>
+</ul>
+<table>
+<tr><th>팀 이름</th><td>미래물류단</td></tr>
+<tr><th>작품명</th><td>상권배송 (후보 상권 비교 에이전트)</td></tr>
+<tr><th>1. 해결하려는 문제와<br>이용 대상</th><td>
+<p><b>이용 대상:</b> 서울에서 카페·음식점·미용실 같은 소규모 매장 창업을 준비하며, <b>임대 계약 직전에 후보지 2~3곳을 놓고 고민하는 예비 창업자</b></p>
+<p><b>문제</b></p>
+<ul>
+<li><b>정보가 흩어져 있습니다.</b> 인구·매출·점포 수는 서울시 상권분석서비스, 임대료·공실률은 한국부동산원, 점포 위치는 소상공인 상가정보에 따로 있어 하나씩 찾아 맞춰 봐야 합니다.</li>
+<li><b>같은 기준으로 비교하기 어렵습니다.</b> 지표마다 단위와 기준(분기·연간, 상권·행정동·자치구)이 달라 후보지를 나란히 놓고 보기 어렵습니다.</li>
+<li><b>숫자를 해석하기 어렵습니다.</b> "점포당 분기 매출 5,036만원"이 서울에서 높은 편인지 알기 어렵습니다.</li>
+<li><b>계약 전 확인할 점을 놓치기 쉽습니다.</b> 예산 대비 임대료 부담, 매출 감소, 야간 매출 쏠림처럼 데이터로 미리 알 수 있는 위험을 지나치기 쉽습니다.</li>
+</ul>
+<p>임대 계약은 보증금·권리금·인테리어 비용이 묶이는 되돌리기 어려운 결정이라, 계약 전에 근거를 갖고 후보를 줄이는 도구가 필요합니다.</p>
+</td></tr>
+<tr><th>2. 구현 목적</th><td>
+<ul>
+<li>후보지 2~3곳을 <b>같은 6개 기준(수요·경쟁·매출·안정성·비용·성장성)으로 점수화해 나란히 비교</b>합니다.</li>
+<li>점수마다 <b>원래 수치와 서울 안의 상대 위치</b>를 함께 보여 줘 판정 이유를 이해할 수 있게 합니다.</li>
+<li><b>계약 전 확인할 점</b>(데이터 기반 위험 메모, 업종별 확인 목록, 예산 대비 임대료)을 함께 제공합니다.</li>
+<li><b>믿을 수 있는 결과:</b> 숫자는 모두 코드가 공공데이터로 계산하고, 같은 입력이면 언제나 같은 결과가 나옵니다. AI 모델은 도구를 부르고 결과를 설명만 하며, 도구가 준 숫자만 그대로 쓰도록 지시했습니다.</li>
+</ul>
+<p><small>하지 않는 것: 매출 예측, 창업 성공 확률, 실제 매물 시세(보증금·권리금). 점수는 성공 확률이 아니라 서울 같은 업종 안의 상대 순위(0~100)라고 결과마다 표시합니다.</small></p>
+</td></tr>
+<tr><th>3. 기능과 구성</th><td>
+<p class="label">주요 기능:</p>
+<ul>
+<li><b>후보 자동 선정·직접 비교:</b> 구와 업종을 고르면 구 안 총점 상위 3곳을 고르고, 원하는 2~3곳을 직접 골라 비교할 수도 있습니다.</li>
+<li><b>6개 항목 점수와 판정:</b> 수요 20·경쟁 20·매출 20·안정성 15·비용 15·성장성 10(서울 같은 업종 백분위). 60점 이상 추천, 40~60점 조건부, 40점 미만 비추천.</li>
+<li><b>근거 수치·예산 점검:</b> 항목별 원래 수치, 예산 대비 12개월 임대료 비중(점수 미반영).</li>
+<li><b>위험 메모·계약 전 확인 목록</b>, <b>상권 환경 참고 지표</b>(상권 변화 등급, 집객시설, 아파트, 공실률, 점수 미반영).</li>
+<li><b>데이터 없음 표시:</b> 데이터가 없으면 지어내지 않고 "데이터 없음"(중립 50점)으로 표시하며, 그 때문에 판정이 바뀔 수 있으면 총점 범위를 함께 알려 줍니다.</li>
+<li>지원 범위: 서울 25개 자치구 × 11개 업종(카페, 치킨, 편의점, 한식, 중식, 분식, 호프·주점, 제과점, 패스트푸드, 미용실, 네일숍)</li>
+</ul>
+<p class="label">사용한 에이전트 · MCP:</p>
+<ul>
+<li><b>Be My Agent Builder 에이전트:</b> 채팅 입력 → <b>에이전트 카드</b>(지시문: 구·업종·예산을 읽어 도구를 부르고, 도구가 준 숫자만 그대로 써서 후보 표·판정·확인할 점을 정리) → 채팅 출력. 에이전트의 도구로 아래 MCP 서버를 연결했습니다.</li>
+<li><b>MCP 서버(직접 띄움, Git 소스 빌드):</b> 읽기 전용 도구 5개 — search_regions(지원 범위·배후지 목록), analyze_region(1곳 분석), compare_regions(2~3곳 비교), get_risk_notes(위험 메모·확인 목록), create_report(리포트). Streamable HTTP. 점수 계산은 모두 이 서버의 코드(core)가 하며, 네트워크 없이 가공된 공공데이터만 사용합니다.</li>
+<li><b>보조 화면:</b> 같은 core를 쓰는 Gradio 웹 화면(로컬 시연용, 결과 동일)</li>
+</ul>
+<p class="label">사용한 모델 · 도구:</p>
+<ul>
+<li><b>모델:</b> Builder Model Connectors의 <span class="todo">[사용한 모델명]</span> — 도구 호출과 결과 설명에만 사용하며, 점수·순위·판정·금액은 만들지 않습니다.</li>
+<li><b>도구:</b> Python 3.12, MCP Python SDK, Docker(Builder Git 소스 빌드), Gradio 6(보조 화면), pandas·pyarrow, 데이터 가공 시 pyproj·shapely·pyshp, 테스트 pytest(123개, GitHub Actions에서 Ubuntu·Windows 자동 실행)</li>
+<li><b>데이터(공공데이터, 이용허락범위 제한 없음):</b> 서울시 상권분석서비스(인구·점포·추정매출·영역·상권변화지표·집객시설·아파트), 한국부동산원 임대동향(임대료·공실률), 소상공인 상가정보</li>
+</ul>
+</td></tr>
+<tr><th>4. 사용법</th><td>
+<ol>
+<li>호출 주소(POST): <span class="todo">[운영 엔드포인트 주소]/agent/v1/run</span></li>
+<li>헤더: <code>x-api-key: &lt;심사용 API 키&gt;</code>, <code>Content-Type: application/json</code> (심사용 키는 공모전이 안내하는 방법으로 따로 전달하며 이 문서에는 적지 않습니다)</li>
+<li>본문: <code>{"input_value": "마포구에서 카페를 하려고 해요. 예산은 3,000만원이고 경험은 1년 미만이에요.", "input_type": "chat", "output_type": "chat"}</code></li>
+<li>응답 JSON의 <code>outputs[0].outputs[0].results.message.text</code>에 답변이 있습니다. 한 줄 요약 → 후보 표(순위·상권배후지·총점·판정·예산 대비 임대료·상권 변화) → 후보별 강점·약점과 메모 → 계약 전 확인할 점 → 주의 문구 순서로 나옵니다.</li>
+<li>입력은 자연어로 씁니다: 서울의 <b>구</b>, <b>업종</b>(11개), <b>예산(만원)</b>, 경험(선택). 예산을 빼면 예산 점검 없이 비교만 합니다. "지원 지역 알려줘"처럼 물으면 지원 범위를 안내합니다.</li>
+</ol>
+</td></tr>
+<tr><th>5. 테스트 시나리오</th><td>
+<p><small>숫자와 판정은 MCP 도구(코드)가 계산하므로 같은 입력이면 언제나 같습니다. 답변 문장의 표현은 실행마다 조금 달라질 수 있습니다.</small></p>
+<div class="sc"><span class="k">1) 입력:</span> "마포구에서 카페를 하려고 해요. 예산은 3,000만원이고 경험은 1년 미만이에요."
+<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 마포역 4번 63.8점 <b>추천</b>, 용강동주민센터 56.3점 <b>조건부</b>, 경의선책거리 53.5점 <b>조건부</b>. 세 곳 모두 예산 대비 임대료 "부담 큼". 마포역 4번의 상권 변화(참고)는 "정체(HH)".</div></div>
+<div class="sc"><span class="k">2) 입력:</span> "마포구에서 한식당 창업, 예산 6천만원, 경험 없음"
+<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 만리재 68.4점 <b>추천</b>, 서울서부지방법원 65.3점 <b>추천</b>, 애오개역 3번 63.7점 <b>추천</b>. 예산 점검은 가정 면적 66㎡ 기준으로 계산.</div></div>
+<div class="sc"><span class="k">3) 입력:</span> "도봉구 카페 후보 비교해줘. 예산 5천만원"
+<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 도봉우체국 65.0점 <b>추천</b>, 창2동주민센터 62.7점 <b>추천</b>, 방학초등학교 61.6점 <b>추천</b>. 도봉구는 임대료 데이터가 없어 비용 항목을 중립 50점으로 계산했으며, 그 때문에 판정이 달라질 수 있다는 안내(도봉우체국 기준 총점 57.5~72.5점, '조건부'~'추천')가 함께 나옵니다.</div></div>
+<p style="margin:4px 0 0"><small>추가 확인: "부산 해운대구에서 카페 하고 싶어요" → 지원 지역(서울 25개 구)이 아니라는 안내. 이 밖에 직접 비교, 같은 매출을 공유하는 배후지 처리 등 시나리오 9개를 자동 테스트로 매번 확인합니다.</small></p>
+</td></tr>
+</table>
+</body>
+</html>

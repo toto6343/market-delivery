@@ -204,3 +204,47 @@ def test_http_refuses_short_token_on_public_bind():
 
 def test_mcp_server_title_has_agent_name():
     assert mcp_server.mcp.title.startswith("상권배송")
+
+
+def _rpc(port: int, payload: dict, host_header: str) -> dict:
+    """MCP Streamable HTTP로 JSON-RPC 1건을 보내고 결과를 읽는다(JSON 또는 SSE 응답 모두 처리)."""
+    import httpx
+    r = httpx.post(f"http://127.0.0.1:{port}/mcp", json=payload, timeout=30,
+                   headers={"Host": host_header, "Accept": "application/json, text/event-stream",
+                            "Content-Type": "application/json", "MCP-Protocol-Version": "2025-06-18"})
+    assert r.status_code == 200, (r.status_code, r.text[:200])
+    if r.headers.get("content-type", "").startswith("text/event-stream"):
+        data = [ln[5:].strip() for ln in r.text.splitlines() if ln.startswith("data:")]
+        return json.loads(data[-1])
+    return r.json()
+
+
+def test_platform_mode_serves_tools_behind_gateway():
+    """Builder 컨테이너 설정(MCP_PLATFORM=1): 게이트웨이의 임의 Host로 와도 응답하고, 세션 없이 도구를 부를 수 있다."""
+    port = _free_port()
+    proc = _start_http({"MCP_PLATFORM": "1", "MCP_HOST": "127.0.0.1"}, port)
+    try:
+        _wait_port(port, proc)
+        gw = "shangwon-mcp.internal.example:8000"
+        init = _rpc(port, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "gw-test", "version": "1"}}}, gw)
+        assert init["result"]["serverInfo"]["name"] == "sangwon-agent"
+        tools = _rpc(port, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, gw)
+        assert {t["name"] for t in tools["result"]["tools"]} == TOOLS
+        call = _rpc(port, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "compare_regions", "arguments": {"gu": "마포구", "industry": "카페", "budget_manwon": 3000}}}, gw)
+        sc = call["result"]["structuredContent"]
+        assert sc["ok"] and sc["candidates"][0]["area"]["name"] == "마포역 4번" and sc["candidates"][0]["total"] == 63.8
+    finally:
+        proc.kill()
+
+
+def test_dockerfile_matches_builder_requirements():
+    root = ROOT
+    df = (root / "Dockerfile").read_text(encoding="utf-8")
+    code = " ".join(ln for ln in df.splitlines() if not ln.lstrip().startswith("#"))
+    assert "MCP_PLATFORM=1" in code and "MCP_PORT=8000" in code and "8080" not in code   # Builder는 8080 사용 불가
+    assert 'CMD ["python", "mcp_server.py", "--http"]' in df and "USER app" in df
+    ignore = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert ignore[ignore.index("*")] == "*"                      # 허용 목록 방식: .env, data/raw 등은 기본 제외
+    assert "!.env" not in ignore and "!data/raw" not in " ".join(ignore)

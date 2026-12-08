@@ -60,7 +60,14 @@ CI: GitHub Actions가 push마다 Ubuntu와 Windows에서 pytest를 실행하고,
 uv export --no-default-groups --group llm --no-hashes --no-emit-project --format requirements-txt -o requirements.txt
 ```
 
-## 배포 체크리스트
+## Be My Agent Builder 배포 (공모전 운영 엔드포인트)
+
+Builder는 카드형 플로우 편집기이므로, **MCP 서버를 Builder가 이 저장소의 `Dockerfile`로 빌드해 띄우고(Git 소스 빌드)**, Builder의 에이전트 카드가 그 도구를 부르는 구성으로 올립니다. 등록 값, 에이전트 지시문, Playground 확인 입력, Endpoint 호출 방법은 [docs/BUILDER_SETUP.md](docs/BUILDER_SETUP.md)에 있습니다.
+
+- 컨테이너는 `MCP_PLATFORM=1`(플랫폼 모드)로 `0.0.0.0:8000`에서 Streamable HTTP를 엽니다. 외부 접근 인증은 Builder 게이트웨이(워크스페이스 API 키)가 맡고, 서버는 세션 없이(stateless) 동작하며 요청 본문을 64KB로 제한합니다.
+- 이미지에는 `.dockerignore` 허용 목록에 있는 것(`core/`, `data/build/`, `mcp_server.py`, `requirements.txt`)만 들어갑니다. `.env`와 원본 데이터는 들어가지 않습니다.
+
+## 배포 체크리스트 (Gradio 화면을 따로 띄울 때)
 
 빌더 플랫폼 가이드(2026-12-04 공개 예정)를 보고 맞출 항목입니다.
 

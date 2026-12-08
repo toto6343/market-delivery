@@ -133,6 +133,20 @@ AI는 기본으로 꺼져 있습니다. 켜도 점수·순위·판정은 바뀌�
 | 요청 폭주 | 화면 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건 |
 | 키 노출 | 키는 `.env`나 배포 플랫폼 비밀 값에만, 로그에는 내용·키를 남기지 않음 |
 
-## 7. 배포 구성
+## 7. 배포 구성 (Be My Agent Builder)
 
-빌더 플랫폼 가이드(2026-12-04 공개 예정)를 확인한 뒤 채웁니다.
+```mermaid
+flowchart LR
+    U(["심사위원·이용자<br/>운영 Endpoint 호출"]) --> A["Builder Agent<br/>채팅 입력 → 에이전트 → 채팅 출력"]
+    A -- "도구 호출" --> M["MCP 서버 컨테이너<br/>(이 저장소 Dockerfile, Git 소스 빌드)<br/>core + data/build"]
+    A -. "모델" .-> L[["Builder Model Connectors"]]
+```
+
+| 구성 | 내용 |
+|---|---|
+| MCP 서버 | Builder가 `Dockerfile`로 빌드해 띄움. `MCP_PLATFORM=1`: `0.0.0.0:8000`, Streamable HTTP, stateless, 요청 본문 64KB 제한, 외부 인증은 Builder 게이트웨이 |
+| Agent | 에이전트 카드 + MCP 도구 카드(도구 5개). 지시문은 [BUILDER_SETUP.md](BUILDER_SETUP.md) 3절 |
+| 숫자의 출처 | 점수·순위·판정·금액은 모두 MCP 서버의 core가 계산. Builder 모델은 도구를 고르고 결과를 설명만 함 |
+| 운영 Endpoint | Agent 릴리즈 주소 + `/agent/v1/run`, `x-api-key` 헤더 |
+
+컨테이너와 같은 파일만 둔 폴더에서 플랫폼 모드로 띄워 `/health`와 도구 목록을 확인했고, 게이트웨이처럼 임의의 Host로 도구를 부르는 경우는 `test_platform_mode_serves_tools_behind_gateway`로 매번 확인합니다. Docker 이미지 빌드 자체는 Builder에서 처음 확인됩니다.

@@ -1,0 +1,10 @@
+# 허용 목록 방식: 기본은 모두 제외하고, 이미지에 필요한 것만 연다
+*
+!requirements.txt
+!mcp_server.py
+!core/
+!core/**
+!data/build/
+!data/build/**
+**/__pycache__
+**/*.pyc

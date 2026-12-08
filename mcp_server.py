@@ -4,6 +4,11 @@
 실행 (streamable-http): uv run python mcp_server.py --http   → http://127.0.0.1:8000/mcp
                         (MCP_HOST, MCP_PORT 환경변수로 변경)
 외부 주소(예: 0.0.0.0)로 열 때는 MCP_ALLOWED_HOSTS와 MCP_AUTH_TOKEN이 필수다(없으면 시작하지 않음).
+
+플랫폼 모드 (MCP_PLATFORM=1, Dockerfile이 켬): Be My Agent Builder처럼 관리형 게이트웨이 뒤에서만 쓴다.
+    외부 접근 인증은 게이트웨이(워크스페이스 API 키)가 맡으므로 이 서버의 토큰·호스트 검사를 요구하지 않고,
+    여러 컨테이너로 늘어나도 되게 세션을 두지 않는다(stateless). 요청 본문은 64KB로 제한한다.
+    MCP_AUTH_TOKEN을 따로 주면 플랫폼 모드에서도 토큰을 검사한다.
 """
 from __future__ import annotations
 
@@ -118,6 +123,14 @@ class BearerTokenMiddleware:
         await self.app(scope, receive, send)
 
 
+PLATFORM_MAX_BODY = 64 * 1024  # 도구 입력은 수백 바이트면 충분하다
+
+
+def platform_mode(env=None) -> bool:
+    env = os.environ if env is None else env
+    return (env.get("MCP_PLATFORM") or "").strip().lower() in ("1", "true", "yes")
+
+
 def http_app(host: str, env: dict | None = None):
     """streamable-http ASGI 앱을 만든다.
     - 로컬 주소: SDK 기본 DNS rebinding 보호(localhost만 허용)
@@ -126,6 +139,11 @@ def http_app(host: str, env: dict | None = None):
     """
     env = os.environ if env is None else env
     token = env.get("MCP_AUTH_TOKEN") or None
+    if platform_mode(env):
+        # 게이트웨이가 넘겨주는 Host 값을 미리 알 수 없으므로 호스트 검사는 끈다(외부 노출은 게이트웨이가 통제)
+        app = mcp.streamable_http_app(host=host, stateless_http=True, max_request_body_size=PLATFORM_MAX_BODY,
+                                      transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+        return BearerTokenMiddleware(app, token) if token else app
     security = None
     if host not in LOCAL_HOSTS:
         allowed = [h.strip() for h in env.get("MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
@@ -153,7 +171,7 @@ def main() -> None:
     if "--http" in sys.argv:
         import uvicorn
 
-        host = os.environ.get("MCP_HOST") or "127.0.0.1"
+        host = os.environ.get("MCP_HOST") or ("0.0.0.0" if platform_mode() else "127.0.0.1")
         uvicorn.run(http_app(host), host=host, port=C.port_setting("MCP_PORT", 8000), log_level="warning")
     else:
         mcp.run("stdio")
