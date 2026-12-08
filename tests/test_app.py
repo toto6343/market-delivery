@@ -141,10 +141,13 @@ def test_run_llm_ignores_missing_state():
     assert app.run_llm({"ok": False}, True) == ""
 
 
-def test_mobile_cards_in_chart_html():
+def test_candidate_cards_in_chart_html():
     _, summary, _, chart, *_ = app.run("마포구", "카페", 5000, None, [], None, False)
-    assert chart.count('class="sw-card"') == len(summary)          # 후보마다 카드 1장
-    assert "@media (max-width: 640px)" in chart and ".sw-summary-table{display:none" in chart
+    assert chart.count('class="sw-card"') == len(summary)          # 후보마다 카드 1장(모든 화면 크기)
+    assert "repeat(auto-fit,minmax(220px,1fr))" in chart           # 좁은 화면에서는 세로로 쌓임
+    assert 'sw-v-good">추천' in chart and 'sw-v-mid">조건부' in chart   # 판정 배지(이모지 대신 색 + 글자)
+    assert "상권 변화(참고) <b>정체(HH)</b>" in chart and "집객시설 48곳" in chart
+    assert ".dark .sw-chart" in chart                               # 어두운 화면 색
     for name in summary["상권배후지"]:
         assert name in chart
 
@@ -158,8 +161,10 @@ def test_area_input_limited_in_ui():
 def test_example_click_runs_analysis_then_llm_step():
     demo = app.build()
     names = [fn.fn.__name__ for fn in demo.fns.values() if fn.fn is not None]
-    assert names.count("run_llm") == 2                 # 분석하기 버튼과 예시 버튼 모두 AI 해석 단계로 이어짐
-    assert "run_example" in names
+    assert names.count("run_llm") == 1 + len(app.EXAMPLES)   # 분석하기 버튼과 예시 버튼 모두 AI 해석 단계로 이어짐
+    assert names.count("run_example") == len(app.EXAMPLES)
+    labels = [b.value for b in demo.blocks.values() if isinstance(b, app.gr.Button)]
+    assert "마포구 · 카페 · 3,000만" in labels and "마포구 · 한식 · 6,000만" in labels
 
 
 def test_example_respects_llm_checkbox(no_llm):
@@ -195,5 +200,16 @@ def test_how_it_works_tab():
 def test_agent_and_team_names_shown():
     demo = app.build()
     assert demo.title.startswith("상권배송")
+    html = " ".join(str(getattr(b, "value", "")) for b in demo.blocks.values() if isinstance(b, app.gr.HTML))
     texts = " ".join(str(getattr(b, "value", "")) for b in demo.blocks.values() if isinstance(b, app.gr.Markdown))
-    assert "# 상권배송" in texts and "팀 미래물류단" in texts
+    assert "<h1>상권배송</h1>" in html and "미래물류단" in html and "상권배송 · 미래물류단" in texts
+    assert "팀 미래물류단" not in html + texts
+
+
+def test_navy_theme_and_styles():
+    kw = app.launch_kwargs()
+    assert kw["theme"].button_primary_background_fill == app.ORANGE == "#C2410C"
+    assert kw["theme"].body_background_fill == "#F4F6F9"
+    assert ".sw-header{background:#10264A" in kw["css"] and ".sw-chips" in kw["css"]
+    assert kw["favicon_path"].endswith("favicon.png")
+    assert '<img src="data:image/png;base64,' in app.HEADER_HTML and 'alt="상권배송 로고"' in app.HEADER_HTML

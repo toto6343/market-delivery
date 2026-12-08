@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import base64
 import html
 import logging
 import os
@@ -17,6 +18,67 @@ import pandas as pd  # noqa: E402
 import core  # noqa: E402
 from core import config as C  # noqa: E402
 from core import llm  # noqa: E402
+
+# ── 테마: "물류 네이비" (짙은 네이비 머리말 + 신호 주황 강조, IBM Plex Sans KR) ──────────────
+# 색 대비: 흰 글자 on #C2410C ≈ 5.2:1, 본문 #14213D on #F4F6F9 ≈ 15:1 (모두 4.5:1 이상)
+NAVY, ORANGE, ORANGE_HOVER = "#10264A", "#C2410C", "#9A3412"
+THEME = gr.themes.Base(
+    primary_hue=gr.themes.colors.orange, neutral_hue=gr.themes.colors.slate,
+    font=[gr.themes.GoogleFont("IBM Plex Sans KR"), "Apple SD Gothic Neo", "Malgun Gothic", "ui-sans-serif", "sans-serif"],
+    radius_size=gr.themes.sizes.radius_md,
+).set(
+    body_background_fill="#F4F6F9", body_background_fill_dark="#0E1116",
+    body_text_color="#14213D", block_border_color="#DDE3EA",
+    button_primary_background_fill=ORANGE, button_primary_background_fill_hover=ORANGE_HOVER,
+    button_primary_text_color="#FFFFFF", button_primary_border_color=ORANGE,
+    button_primary_background_fill_dark="#E8590C", button_primary_background_fill_hover_dark=ORANGE,
+    button_primary_text_color_dark="#FFFFFF",
+    color_accent=ORANGE, color_accent_soft="#FFEDD5", link_text_color=ORANGE,
+)
+APP_CSS = """
+.sw-header{background:#10264A;border-radius:12px;padding:18px 24px;display:flex;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:12px}
+.sw-brand{display:flex;align-items:center;gap:14px}
+.sw-logo{width:52px;height:52px;border-radius:12px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.sw-logo img{width:44px;height:44px;display:block}
+.sw-header h1{margin:0;font-size:24px;font-weight:700;color:#fff;letter-spacing:-0.02em;line-height:1.2}
+.sw-tagline{font-size:13px;color:#B9C6D8;margin-top:2px}
+.sw-team{font-size:13px;color:#B9C6D8}
+.sw-chips{display:flex !important;flex-wrap:wrap;gap:8px}
+.sw-chips button{flex:0 0 auto !important;min-width:0 !important;border-radius:999px !important;font-size:13px !important}
+.sw-ex-label p{font-size:12px;font-weight:600;color:var(--body-text-color-subdued);margin:0}
+"""
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+LOGO_MARK = os.path.join(ASSETS, "logo_mark.png")   # 로고(assets/logo.webp)에서 핀 표시만 잘라 배경을 투명하게 한 것
+FAVICON = os.path.join(ASSETS, "favicon.png")
+
+
+def _logo_img() -> str:
+    """머리말 로고. 파일을 페이지에 넣어(data URI) 별도 정적 경로 설정 없이 보인다. 파일이 없으면 핀 아이콘."""
+    try:
+        with open(LOGO_MARK, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("ascii")
+        return f'<img src="data:image/png;base64,{b64}" alt="상권배송 로고">'
+    except OSError:
+        return ('<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10264A" stroke-width="2" '
+                'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                '<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>')
+
+
+HEADER_HTML = (
+    f'<header class="sw-header"><div class="sw-brand"><div class="sw-logo">{_logo_img()}</div>'
+    f'<div><h1>{C.AGENT_NAME}</h1><div class="sw-tagline">{C.AGENT_TAGLINE} · 임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 '
+    '비교합니다. 모든 숫자는 공공데이터로 코드가 계산합니다.</div></div></div>'
+    f'<div class="sw-team">{C.TEAM_NAME}</div></header>')
+
+
+def launch_kwargs() -> dict:
+    """테마와 화면 스타일(Gradio 6에서는 launch()에서 지정)."""
+    kw = {"theme": THEME, "css": APP_CSS}
+    if os.path.exists(FAVICON):
+        kw["favicon_path"] = FAVICON
+    return kw
+
 
 GU_CHOICES = list(C.SUPPORTED_GU)
 INDUSTRY_CHOICES = list(C.INDUSTRY_LABEL.values())
@@ -87,12 +149,16 @@ def _score_styler(df: pd.DataFrame):
 
 
 # 후보 2~3곳의 항목별 점수 막대 (분류색 1~3번 고정 순서, 밝은/어두운 테마 각각 지정)
+_VERDICT_CLASS = {"추천": "good", "조건부": "mid", "비추천": "bad", "판단 보류": "hold"}
 _SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a"]
 _SERIES_DARK = ["#3987e5", "#d95926", "#199e70"]
 
 _CHART_CSS = """
-.sw-chart{@@LIGHT@@--ink:#1f1f1e;--muted:#6b6b68;--grid:#e6e6e3;font-size:13px;color:var(--ink)}
-.dark .sw-chart{@@DARK@@--ink:#ededea;--muted:#a3a39f;--grid:#3a3a38}
+.sw-chart{@@LIGHT@@--ink:#14213D;--muted:#556070;--grid:#DDE3EA;--card:#FFFFFF;--chip:#EEF2F7;
+  --good:#166534;--goodbg:#DCFCE7;--mid:#854D0E;--midbg:#FEF3C7;--bad:#991B1B;--badbg:#FEE2E2;--hold:#374151;--holdbg:#E5E7EB;
+  font-size:13px;color:var(--ink)}
+.dark .sw-chart{@@DARK@@--ink:#E6EDF3;--muted:#9AA6B4;--grid:#2A313B;--card:#161B22;--chip:#1F2630;
+  --good:#86EFAC;--goodbg:#14361F;--mid:#FCD34D;--midbg:#3A2E0B;--bad:#FCA5A5;--badbg:#3B1515;--hold:#D1D5DB;--holdbg:#2A313B}
 .sw-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px}
 .sw-leg{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
 .sw-leg i{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -108,19 +174,21 @@ _CHART_CSS = """
 .sw-axis div{display:flex;justify-content:space-between}
 .sw-foot{color:var(--muted);font-size:11px;margin-top:4px}
 /* 휴대폰(640px 이하)에서는 후보 비교 표 대신 카드로 보여 준다 */
-.sw-cards{display:none;flex-direction:column;gap:8px;margin:0 0 12px}
-.sw-card{border:1px solid var(--grid);border-left:4px solid var(--c);border-radius:8px;padding:8px 10px;color:var(--ink)}
-.sw-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.sw-card-name{font-weight:600}
-.sw-card-name small{color:var(--muted);font-weight:400;margin-left:4px}
-.sw-card-total{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sw-card-total small{font-size:11px;color:var(--muted);font-weight:400}
-.sw-card-meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:12px;margin-top:4px}
-.sw-card-meta b{color:var(--ink);font-weight:600}
-@media (max-width: 640px){
-  .sw-cards{display:flex}
-  .sw-summary-table{display:none !important}
-}
+.sw-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 16px}
+.sw-card{background:var(--card);border:1px solid var(--grid);border-top:4px solid var(--c);border-radius:10px;padding:14px 16px;
+  color:var(--ink);display:flex;flex-direction:column;gap:10px}
+.sw-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sw-card-sub{font-size:12px;color:var(--muted)}
+.sw-card-name{font-size:16px;font-weight:700;line-height:1.3}
+.sw-card-total{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.sw-card-total small{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+.sw-badges{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.sw-badge{padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--ink)}
+.sw-v{font-weight:700}
+.sw-v-good{background:var(--goodbg);color:var(--good)}.sw-v-mid{background:var(--midbg);color:var(--mid)}
+.sw-v-bad{background:var(--badbg);color:var(--bad)}.sw-v-hold{background:var(--holdbg);color:var(--hold)}
+.sw-card-ctx{font-size:12px;color:var(--muted);border-top:1px solid var(--grid);padding-top:8px}
+.sw-card-ctx b{color:var(--ink);font-weight:600}
 """
 
 
@@ -160,14 +228,23 @@ def _chart_html(cmp_: dict) -> str:
     cards = []
     for i, c in enumerate(cands):
         bc = c["budget_check"] or {}
+        v = c["verdict"]["label"]
+        ctx = c.get("context") or {}
+        extra = []
+        if (ctx.get("facilities") or {}).get("total") is not None:
+            extra.append(f'집객시설 {ctx["facilities"]["total"]}곳')
+        if ctx.get("apartment"):
+            extra.append(f'아파트 시가 약 {ctx["apartment"]["avg_price_won"] / 1e8:.1f}억')
         cards.append(
-            f'<div class="sw-card" style="--c:var(--s{i})"><div class="sw-card-top">'
-            f'<div class="sw-card-name">{c["compare_rank"]}. {esc(c["area"]["name"])}<small>{esc(c["area"]["dong"])}</small></div>'
-            f'<div class="sw-card-total">{c["total"]}<small> 점</small></div></div>'
-            f'<div class="sw-card-meta"><span>판정 <b>{esc(VERDICT_ICON.get(c["verdict"]["label"], c["verdict"]["label"]))}</b></span>'
-            f'<span>구 내 <b>{c["rank"]["gu_rank"]}/{c["rank"]["gu_n"]}</b></span>'
-            f'<span>임대료 <b>{esc(bc.get("status", "-"))}</b></span>'
-            f'<span>상권 변화(참고) <b>{esc(_change_label(c))}</b></span></div></div>')
+            f'<article class="sw-card" style="--c:var(--s{i})"><div class="sw-card-top">'
+            f'<div><div class="sw-card-sub">{c["compare_rank"]}위 · {esc(c["area"]["dong"])}</div>'
+            f'<div class="sw-card-name">{esc(c["area"]["name"])}</div></div>'
+            f'<div class="sw-card-total">{c["total"]}<small>총점</small></div></div>'
+            f'<div class="sw-badges"><span class="sw-badge sw-v sw-v-{_VERDICT_CLASS.get(v, "hold")}">{esc(v)}</span>'
+            f'<span class="sw-badge">구 내 {c["rank"]["gu_rank"]}/{c["rank"]["gu_n"]}</span>'
+            f'<span class="sw-badge">임대료 {esc(bc.get("status", "-"))}</span></div>'
+            f'<div class="sw-card-ctx">상권 변화(참고) <b>{esc(_change_label(c))}</b>'
+            + "".join(f" · {esc(x)}" for x in extra) + '</div></article>')
     return (f"<style>{css}</style>"
             '<div class="sw-chart">'
             f'<div class="sw-cards" aria-label="후보 비교">{"".join(cards)}</div>'
@@ -268,15 +345,20 @@ AREA_HELP = ("**상권배후지란?** 서울시 상권분석서비스가 골목�
              "이름은 그 지역의 대표 지점(역 출구·학교·주민센터 등)이고, 행정동을 함께 표시합니다.")
 
 
+def _example_label(ex: list) -> str:
+    gu, ind, budget, _ = ex
+    return f"{gu} · {ind} · {budget:,}만"
+
+
 def run_example(gu, industry, budget, experience, use_llm):
     """예시 버튼: 직접 지정 상권과 면적은 비우고 분석한다. AI 해석 체크 상태는 그대로 따른다."""
     return run(gu, industry, budget, experience, [], None, use_llm)
 
 
 _HOW_CSS = """
-.sw-how{--ink:#1f1f1e;--muted:#6b6b68;--line:#d9d9d5;--box:#f6f6f4;--code:#2a78d6;--ai:#7a5af5;
+.sw-how{--ink:#14213D;--muted:#556070;--line:#DDE3EA;--box:#FFFFFF;--code:#2a78d6;--ai:#7a5af5;
   color:var(--ink);font-size:14px;line-height:1.55;max-width:980px}
-.dark .sw-how{--ink:#ededea;--muted:#a3a39f;--line:#45453f;--box:#262624;--code:#6ea8f0;--ai:#a993ff}
+.dark .sw-how{--ink:#E6EDF3;--muted:#9AA6B4;--line:#2A313B;--box:#161B22;--code:#6ea8f0;--ai:#a993ff}
 .sw-how h3{margin:18px 0 8px;font-size:16px;color:var(--ink)}
 .sw-how p{margin:4px 0 10px;color:var(--ink)}
 .sw-how small{color:var(--muted)}
@@ -398,8 +480,7 @@ def build() -> gr.Blocks:
     llm_label = "AI 해석 덧붙이기" + (f" ({llm.provider()} · {llm.model_name()})" if llm_ready
                                     else f" (꺼짐: {llm.config_problem()})")
     with gr.Blocks(title=f"{C.AGENT_NAME} · {C.AGENT_TAGLINE}", analytics_enabled=False) as demo:
-        gr.Markdown(f"# {C.AGENT_NAME}\n**{C.AGENT_TAGLINE}** · 임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교합니다. "
-                    "모든 숫자는 공공데이터로 코드가 계산합니다.")
+        gr.HTML(HEADER_HTML)
         # 결과 컴포넌트를 먼저 만들고(render=False) 아래에서 배치한다 → 예시 버튼을 입력 바로 아래에 둘 수 있다
         notice = gr.Markdown(render=False)
         summary = gr.Dataframe(label="후보 비교 (임대료 = 예산 대비 12개월 임대료 부담, 점수 미반영)",
@@ -428,19 +509,21 @@ def build() -> gr.Blocks:
                                             minimum=C.AREA_M2_MIN, maximum=C.AREA_M2_MAX)
                         use_llm = gr.Checkbox(value=False, interactive=llm_ready, label=llm_label)
                     go = gr.Button("분석하기", variant="primary")
-                    # 예시는 입력만 채우고, 분석과 AI 해석은 "분석하기"와 같은 순서로 이어서 실행한다
-                    examples = gr.Examples(EXAMPLES, inputs=[gu, industry, budget, experience],
-                                           cache_examples=False, label="예시 입력 (누르면 바로 분석)")
+                    # 예시 버튼: 입력을 채운 뒤 "분석하기"와 같은 순서(분석 → AI 해석)로 이어서 실행한다
+                    gr.Markdown("예시 입력 (누르면 바로 분석)", elem_classes=["sw-ex-label"])
+                    with gr.Row(elem_classes=["sw-chips"]):
+                        ex_buttons = [gr.Button(_example_label(ex), size="sm", variant="secondary") for ex in EXAMPLES]
                     gr.Markdown(f"지원 범위: {C.SUPPORTED_REGION_LABEL} × {', '.join(INDUSTRY_CHOICES)}\n\n"
                                 "데이터: 서울시 상권분석서비스(2025년), 한국부동산원 소규모 상가 임대료. "
                                 "참고 지표(점수 미반영): 상권변화지표·집객시설·아파트·소규모 상가 공실률\n\n" + AREA_HELP)
                 with gr.Column(scale=2):
                     notice.render()
-                    summary.render()
                     chart.render()
                     llm_out.render()
                     with gr.Tab("리포트"):
                         report.render()
+                    with gr.Tab("후보 비교 표"):
+                        summary.render()
                     with gr.Tab("항목별 점수 표"):
                         scores.render()
                     with gr.Tab("원본 결과(JSON)"):
@@ -449,7 +532,7 @@ def build() -> gr.Blocks:
             gr.HTML(_how_it_works_html())
         with gr.Tab("데이터 현황"):
             gr.Markdown(status_markdown())
-        gr.Markdown(f"<small>{C.USAGE_NOTICE}<br>{C.AGENT_NAME} · 팀 {C.TEAM_NAME}</small>")
+        gr.Markdown(f"<small>{C.USAGE_NOTICE}<br>{C.AGENT_NAME} · {C.TEAM_NAME}</small>")
 
         # 화면 전용 이벤트는 API로 열지 않는다(외부 연동은 MCP 서버로만)
         for comp in (gu, industry):
@@ -459,9 +542,10 @@ def build() -> gr.Blocks:
                  api_visibility="private", concurrency_limit=C.APP_ANALYZE_CONCURRENCY, concurrency_id="analyze") \
             .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private",
                   concurrency_limit=C.APP_LLM_CONCURRENCY, concurrency_id="llm")
-        examples.load_input_event             .then(run_example, [gu, industry, budget, experience, use_llm], outputs, api_visibility="private",
-                  concurrency_limit=C.APP_ANALYZE_CONCURRENCY, concurrency_id="analyze")             .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private",
-                  concurrency_limit=C.APP_LLM_CONCURRENCY, concurrency_id="llm")
+        for btn, ex in zip(ex_buttons, EXAMPLES):
+            btn.click(lambda ex=ex: tuple(ex), None, [gu, industry, budget, experience], api_visibility="private")                 .then(run_example, [gu, industry, budget, experience, use_llm], outputs, api_visibility="private",
+                      concurrency_limit=C.APP_ANALYZE_CONCURRENCY, concurrency_id="analyze")                 .then(run_llm, [result_state, use_llm], llm_out, api_visibility="private",
+                      concurrency_limit=C.APP_LLM_CONCURRENCY, concurrency_id="llm")
     # 대기열 길이 제한: 요청이 몰려도 무한정 쌓이지 않고 "대기열이 가득 참"으로 거절한다.
     # 따로 지정하지 않은 이벤트(예시 버튼, 상권 목록 갱신)는 기본 동시 처리 수를 따른다
     demo.queue(max_size=C.APP_QUEUE_MAX_SIZE, default_concurrency_limit=C.APP_ANALYZE_CONCURRENCY)
@@ -477,4 +561,4 @@ if __name__ == "__main__":
     except core.DataError as e:
         raise SystemExit(f"[데이터 오류] {e}")
     host, port = C.app_bind()
-    build().launch(server_name=host, server_port=port)
+    build().launch(server_name=host, server_port=port, **launch_kwargs())

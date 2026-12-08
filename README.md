@@ -1,6 +1,6 @@
 # 상권배송 · 후보 상권 비교 에이전트
 
-팀 **미래물류단** · 2026 Be My Agent 출품작
+**미래물류단** · 2026 Be My Agent 출품작
 
 임대 계약 전에 후보 상권 2~3곳을 같은 기준으로 비교하는 도구입니다. 대상은 예비 창업자입니다.
 
@@ -19,7 +19,16 @@
 | 화면 | `app.py` | Gradio 입력·결과 화면 |
 | 데이터 | `data/build/` | 가공 데이터(읽기 전용). `scripts/build_data.py`로 재생성 |
 
-리포트에는 점수 외에 상권 환경 참고 지표(상권변화지표·집객시설·아파트, 점수 미반영)도 함께 나옵니다. 구성도와 처리 흐름은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다. 심사용 한 장 요약은 [docs/SUBMISSION_SUMMARY.md](docs/SUBMISSION_SUMMARY.md), 시연 대본은 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)에 있습니다.
+리포트에는 점수 외에 상권 환경 참고 지표(상권변화지표·집객시설·아파트·공실률, 점수 미반영)도 함께 나옵니다. 출처·기준일·한계는 [DATA_NOTES.md](DATA_NOTES.md)에 적었습니다.
+
+| 문서 | 내용 |
+|---|---|
+| [docs/SUBMISSION_SUMMARY.md](docs/SUBMISSION_SUMMARY.md) | 심사 기준 5개별 근거를 담은 한 장 요약 |
+| [docs/PROPOSAL_DRAFT.md](docs/PROPOSAL_DRAFT.md) | 기획(제안)서 원고와 테스트 시나리오 9개 |
+| [docs/RIGHTS_AND_LICENSES.md](docs/RIGHTS_AND_LICENSES.md) | 외부 데이터·라이브러리·서비스의 권리와 이용 조건 |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | 시연 영상 대본(5분 이내) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구성도, 요청 처리 흐름, 데이터 파이프라인 |
+| [FEATURE_MAP.md](FEATURE_MAP.md) | 기획 항목별 구현 위치와 검증 테스트 |
 
 ## 실행
 
@@ -63,7 +72,7 @@ uv export --no-default-groups --group llm --no-hashes --no-emit-project --format
 | MCP 서버(필요 시) | `python mcp_server.py --http`, `MCP_HOST`·`MCP_PORT`. 외부 주소로 열려면 `MCP_ALLOWED_HOSTS`와 32자 이상 `MCP_AUTH_TOKEN` 필수. 상태 확인 `GET /health` |
 | 비밀 값(플랫폼 비밀 설정에 등록) | `LLM_API_KEY`, `MCP_AUTH_TOKEN`(MCP를 외부에 열 때) |
 | 일반 설정 | `LLM_ENABLED=1`, `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MAX_CALLS_PER_HOUR`, `LLM_MAX_CALLS_PER_SESSION` (AI 해석을 쓸 때만) |
-| 함께 올려야 하는 파일 | `core/`, `app.py`, `mcp_server.py`, `data/build/`(Parquet 6개 + `meta.json`), `requirements.txt`. `data/raw/`는 필요 없음 |
+| 함께 올려야 하는 파일 | `core/`, `app.py`, `mcp_server.py`, `assets/`(로고·파비콘), `data/build/`(Parquet 6개 + `meta.json`), `requirements.txt`. `data/raw/`는 필요 없음 |
 | 외부 네트워크 | 핵심 기능은 필요 없음. AI 해석을 켜면 제공자 API(api.openai.com 또는 api.anthropic.com)만 사용 |
 | 배포 후 확인 | 예시 버튼 "마포구 · 카페 · 3,000만원" → 마포역 4번 63.8 추천이 나오면 데이터와 계산이 정상입니다 |
 
@@ -98,7 +107,7 @@ MCP 클라이언트(예: Claude Desktop) 설정 예시:
 |---|---|---|
 | MCP stdio | 로컬 프로세스 간 통신만 | 해당 없음 |
 | MCP HTTP | `127.0.0.1`에서만 열림, SDK의 호스트 검사(DNS rebinding 방지) 켜짐 | `MCP_HOST`를 외부 주소로 바꾸면 `MCP_ALLOWED_HOSTS`와 `MCP_AUTH_TOKEN`(**32자 이상**)이 **둘 다 있어야** 시작합니다. 요청마다 `Authorization: Bearer <토큰>`을 검사합니다. 토큰 생성: `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"` |
-| Gradio 화면 | `127.0.0.1`, `share` 링크 없음, 사용 통계 전송 끔. 화면 이벤트는 API로 열지 않음(`api_visibility="private"`). AI 해석은 서버에 보관한 분석 결과(`gr.State`)로만 생성 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정). 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건으로 제한 |
+| Gradio 화면 | `127.0.0.1`, `share` 링크 없음, 사용 통계 전송 끔. 화면 글꼴(IBM Plex Sans KR)은 브라우저가 Google Fonts에서 불러옵니다(실패하면 시스템 글꼴로 표시). 화면 이벤트는 API로 열지 않음(`api_visibility="private"`). AI 해석은 서버에 보관한 분석 결과(`gr.State`)로만 생성 | `GRADIO_SERVER_NAME=0.0.0.0` (배포 플랫폼 설정). 대기열 최대 64건, 분석 동시 4건·AI 해석 동시 2건으로 제한 |
 | LLM 해석 | **꺼짐** (`LLM_ENABLED=0`), 제공자 공식 API 주소로 고정 | 켜면 시간당 서버 전체 `LLM_MAX_CALLS_PER_HOUR`회(기본 20), 화면 접속자 1명당 `LLM_MAX_CALLS_PER_SESSION`회(기본 5)로 제한, 응답 길이 1,000토큰 제한. 한도 값이 잘못되면 기본값을 씁니다 |
 
 키와 토큰은 `.env`(저장소 제외)나 배포 플랫폼의 비밀 값에만 넣습니다. 변수 이름은 `.env.example`에 있습니다.

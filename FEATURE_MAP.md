@@ -58,6 +58,7 @@
 
 | 항목 | 구현 | 검증 | 상태 |
 |---|---|---|---|
+| 화면 테마 "물류 네이비" | 네이비 머리말(로고·이름·팀), 주황 강조 버튼, IBM Plex Sans KR, 후보 카드(판정 색 배지, 모든 화면 크기), 예시 버튼 칩, 밝은/어두운 테마 (`app.THEME`, `APP_CSS`, `launch_kwargs`). 후보 비교 표는 "후보 비교 표" 탭으로 이동 | `test_navy_theme_and_styles`, `test_candidate_cards_in_chart_html`, 브라우저 확인(밝게·어둡게·휴대폰) | 완료 |
 | 상권 변화 한눈에 보기 | 후보 비교 표와 휴대폰 카드에 "상권 변화(참고)" 등급 표시 | `test_summary_table_is_compact_for_mobile` | 완료 |
 | 점수 시각화 | 후보별 6개 항목 막대그래프(HTML, 밝은/어두운 테마), 점수 표 색 구분(50점 중립, 높음 파랑·낮음 주황) | `test_run_success_matches_core`, `test_score_cell_colors`, 브라우저 확인 | 완료 |
 | 휴대폰 화면 | 640px 이하에서는 후보 비교 표 대신 후보 카드(순위·이름·행정동·총점·판정·구 내 순위·임대료 부담) 표시 | `test_mobile_cards_in_chart_html`, 브라우저 375px·데스크톱·어두운 테마 확인 | 완료 |
