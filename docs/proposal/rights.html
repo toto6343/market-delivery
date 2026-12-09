@@ -1,0 +1,574 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상권배송 외부 코드·데이터·도구 권리와 이용 조건</title>
+<style>
+@page { size: A4; margin: 14mm 13mm; }
+body { font-family: "Malgun Gothic","맑은 고딕",sans-serif; font-size: 9.2pt; line-height: 1.5; color:#111; margin:0; }
+h1 { font-size: 16pt; text-align:center; margin: 0 0 8px; }
+h2 { font-size: 12pt; margin: 16px 0 6px; border-bottom: 2px solid #111; padding-bottom: 3px; }
+h3 { font-size: 10.5pt; margin: 12px 0 4px; }
+blockquote { margin: 0 0 10px; padding: 6px 10px; background:#f4f4f4; border:0; color:#333; }
+blockquote p { margin: 0; }
+table { width:100%; border-collapse: collapse; margin: 6px 0 10px; }
+th, td { border:1px solid #444; padding: 4px 6px; vertical-align: top; text-align:left; }
+th { background:#f0f0f0; }
+code { font-family: Consolas, monospace; font-size: 8.4pt; background:#f4f4f4; padding:0 2px; word-break: break-all; }
+ul { margin: 4px 0 8px; padding-left: 18px; }
+li { margin: 2px 0; }
+tr { break-inside: avoid; }
+</style></head><body><h1>외부 코드·데이터·도구의 권리와 이용 조건</h1>
+<blockquote>
+<p>2026 비 마이 에이전트 공모전 기타 증빙·설명 자료. 데이터·라이선스 확인일: 2026-12-01
+팀명: 미래물류단 · 에이전트: 상권배송</p>
+</blockquote>
+<h2>1. 작품의 성격</h2>
+<ul>
+<li>이 작품은 2026 Be My Agent 공모전을 위해 <strong>새로 만든 작품</strong>입니다. 저장소의 첫 커밋은 2026-11-28입니다.</li>
+<li>팀이 예전에 만든 같은 이름의 프로젝트(market-area)가 있었지만, <strong>그 코드는 이 작품에 복사하지 않았고, 이전 프로젝트를 다른 공모전에 출품한 적도 없습니다.</strong> 따라서 기존 작품과 개선 부분의 구분은 해당하지 않습니다.</li>
+<li>개발 도구: 코드 작성·문서 작성·테스트에 <strong>AI 코딩 도구 Claude</strong>(Anthropic, Claude Code)를 사용했습니다. 기획, 데이터 선택, 결과 검토와 최종 판단은 팀이 했습니다.</li>
+</ul>
+<h2>2. 외부 데이터</h2>
+<p>모든 데이터는 공공데이터이며, 각 데이터셋 페이지에서 이용 조건을 직접 확인했습니다. 모두 <strong>이용허락범위 제한 없음</strong>으로 표기되어 있고, 서울 열린데이터광장 데이터는 제3저작권자가 &quot;없음&quot;입니다. 페이지에 공공누리 유형 번호는 따로 표시되어 있지 않습니다.</p>
+<table>
+<thead>
+<tr>
+<th>데이터</th>
+<th>제공 기관</th>
+<th>데이터셋 페이지</th>
+<th>이용 조건</th>
+<th>이 작품에서의 사용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>서울시 상권분석서비스: 상주인구·직장인구·길단위인구·점포·추정매출·영역 (상권배후지)</td>
+<td>서울신용보증재단 (서울 열린데이터광장)</td>
+<td>OA-15583 · OA-15570 · OA-15582 · OA-15578 · OA-15573 · OA-22159</td>
+<td>이용허락범위 제한 없음, 제3저작권자 없음</td>
+<td>6개 점수 항목 계산(수요·경쟁·매출·안정성·성장성), 배후지 영역</td>
+</tr>
+<tr>
+<td>서울시 상권분석서비스: 상권변화지표(행정동)·집객시설·아파트 (상권배후지)</td>
+<td>서울신용보증재단 (서울 열린데이터광장)</td>
+<td>OA-15575 · OA-15581 · OA-15574</td>
+<td>이용허락범위 제한 없음, 제3저작권자 없음</td>
+<td>참고 지표(점수 미반영)</td>
+</tr>
+<tr>
+<td>상업용부동산 임대동향조사 지역별 임대료(소규모 상가·집합 상가)</td>
+<td>한국부동산원 (R-ONE, 공공데이터포털)</td>
+<td>공공데이터포털 15069766 · 15069791</td>
+<td>이용허락범위 제한 없음</td>
+<td>비용 점수(소규모 상가), 참고(집합 상가)</td>
+</tr>
+<tr>
+<td>상업용부동산 임대동향조사 지역별 공실률(소규모 상가)</td>
+<td>한국부동산원 (R-ONE, 공공데이터포털)</td>
+<td>공공데이터포털 15069726</td>
+<td>이용허락범위 제한 없음</td>
+<td>참고 지표(점수 미반영)</td>
+</tr>
+<tr>
+<td>상가(상권)정보 2026.09</td>
+<td>소상공인시장진흥공단 (공공데이터포털)</td>
+<td>공공데이터포털 15083033</td>
+<td>이용허락범위 제한 없음</td>
+<td>참고 점포 수(점수 미반영)</td>
+</tr>
+</tbody>
+</table>
+<p>데이터셋 페이지 주소</p>
+<ul>
+<li>서울 열린데이터광장: <code>https://data.seoul.go.kr/dataList/&lt;ID&gt;/S/1/datasetView.do</code> (예: OA-15573)</li>
+<li>공공데이터포털: <code>https://www.data.go.kr/data/&lt;번호&gt;/fileData.do</code> (예: 15069766)</li>
+</ul>
+<p><strong>가공과 출처 표시</strong></p>
+<ul>
+<li>원본은 수정하지 않고, <code>scripts/build_data.py</code>로 배후지 × 업종 지표표를 만들어 씁니다(원본 파일의 SHA-256을 <code>data/build/meta.json</code>에 기록).</li>
+<li>임대료·공실률은 조사 상권을 자치구에 연결해 평균을 냈습니다(연결표 <code>scripts/rent_area_mapping.csv</code>는 팀이 작성).</li>
+<li>출처는 화면(&quot;데이터 현황&quot; 탭), 리포트 4절, <code>DATA_NOTES.md</code>에 표시합니다.</li>
+<li>가공 데이터(<code>data/build</code>)는 저장소에 포함되고, 원본(<code>data/raw</code>)은 포함하지 않습니다.</li>
+</ul>
+<h2>3. 외부 코드 (라이브러리)</h2>
+<p>이 작품은 아래 오픈소스 라이브러리를 <strong>수정하지 않고 의존성으로 설치해</strong> 사용합니다. 라이브러리 코드를 저장소에 복사해 넣지 않았습니다.</p>
+<h3>직접 사용하는 라이브러리</h3>
+<table>
+<thead>
+<tr>
+<th>라이브러리</th>
+<th>용도</th>
+<th>라이선스</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gradio 6.32.0</td>
+<td>화면</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>MCP Python SDK (mcp) 2.3.0</td>
+<td>MCP 서버</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pandas 3.1.1</td>
+<td>데이터 처리</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>pyarrow 26.0.1</td>
+<td>Parquet 읽기·쓰기</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>openai 3.60.0</td>
+<td>AI 해석(선택)</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>anthropic 2.14.0</td>
+<td>AI 해석(선택)</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>pyproj · shapely · pyshp</td>
+<td>데이터 가공 시 공간 매핑(실행에는 불필요)</td>
+<td>MIT · BSD-3-Clause · MIT</td>
+</tr>
+<tr>
+<td>pytest</td>
+<td>테스트(실행에는 불필요)</td>
+<td>MIT</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>실행에 설치되는 전체 패키지(간접 의존성 포함)는 아래 부록에 있습니다. 대부분 MIT·BSD·Apache 계열이고, <code>certifi</code>·<code>orjson</code>·<code>tqdm</code>은 MPL-2.0을 포함합니다. MPL-2.0의 소스 제공 의무는 그 소프트웨어를 배포할 때 생기는데, 이 작품은 해당 패키지를 저장소에 넣어 배포하지 않고 공식 패키지 저장소(PyPI)에서 수정 없이 설치해 쓰므로 추가로 할 일이 없습니다.</li>
+<li>버전은 <code>uv.lock</code>으로 고정했고, 실행용 목록은 <code>requirements.txt</code>에 있습니다. 알려진 취약점은 <code>pip-audit</code>로 검사합니다(2026-12-01 기준 없음).</li>
+</ul>
+<h2>4. 외부 서비스·모델</h2>
+<table>
+<thead>
+<tr>
+<th>서비스</th>
+<th>용도</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Be My Agent Builder (Model Connectors: qwen-gen)</td>
+<td>운영 Agent의 모델(도구 호출과 결과 설명)</td>
+<td>점수·판정·금액은 MCP 서버의 코드가 계산</td>
+</tr>
+<tr>
+<td>OpenAI API 또는 Anthropic API</td>
+<td>보조 Gradio 화면의 AI 해석(선택 기능)</td>
+<td>기본 꺼짐. 리포트 내용만 보내고 개인정보는 보내지 않음. 키는 환경변수(비밀 설정)에만 보관</td>
+</tr>
+<tr>
+<td>GitHub Actions</td>
+<td>자동 테스트</td>
+<td>저장소 읽기 전용 권한</td>
+</tr>
+</tbody>
+</table>
+<p>핵심 기능(점수·판정·리포트·MCP 도구)은 외부 서비스 없이 저장소의 가공 데이터만으로 동작합니다.</p>
+<h2>부록: 실행용 패키지 전체 목록과 라이선스</h2>
+<p><code>requirements.txt</code>의 패키지와 데이터 가공용 패키지를 설치된 패키지 정보에서 자동으로 뽑았습니다.</p>
+<table>
+<thead>
+<tr>
+<th>패키지</th>
+<th>버전</th>
+<th>라이선스</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>annotated-doc</td>
+<td>0.0.7</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>annotated-types</td>
+<td>0.8.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>anthropic</td>
+<td>2.14.0</td>
+<td>Apache Software License</td>
+</tr>
+<tr>
+<td>anyio</td>
+<td>4.16.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>attrs</td>
+<td>26.1.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>audioop-lts</td>
+<td>(조건부 설치: 이 환경에는 설치되지 않음)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>brotli</td>
+<td>1.2.1</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>certifi</td>
+<td>2026.11.20</td>
+<td>Mozilla Public License 2.0 (MPL 2.0)</td>
+</tr>
+<tr>
+<td>cffi</td>
+<td>2.1.1</td>
+<td>MIT-0</td>
+</tr>
+<tr>
+<td>click</td>
+<td>8.5.1</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>colorama</td>
+<td>0.4.6</td>
+<td>BSD License</td>
+</tr>
+<tr>
+<td>cryptography</td>
+<td>50.0.2</td>
+<td>Apache-2.0 OR BSD-3-Clause</td>
+</tr>
+<tr>
+<td>docstring-parser</td>
+<td>0.18.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>fastapi</td>
+<td>0.165.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>filelock</td>
+<td>4.3.2</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>fsspec</td>
+<td>2026.9.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>gradio</td>
+<td>6.32.0</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>gradio-client</td>
+<td>2.7.2</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>groovy</td>
+<td>0.1.2</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>h11</td>
+<td>0.16.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>hf-gradio</td>
+<td>0.4.1</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>hf-xet</td>
+<td>1.8.0</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>httpcore</td>
+<td>1.0.9</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>httpcore2</td>
+<td>2.16.2</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>httpx</td>
+<td>0.29.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>httpx2</td>
+<td>2.16.2</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>httpx2-jsfetch</td>
+<td>(조건부 설치: 이 환경에는 설치되지 않음)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>huggingface-hub</td>
+<td>2.5.0</td>
+<td>Apache Software License</td>
+</tr>
+<tr>
+<td>idna</td>
+<td>3.20</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>jinja2</td>
+<td>3.1.6</td>
+<td>BSD License</td>
+</tr>
+<tr>
+<td>jiter</td>
+<td>0.19.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>jsonschema</td>
+<td>4.26.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>jsonschema-specifications</td>
+<td>2025.9.1</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>markdown-it-py</td>
+<td>4.3.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>markupsafe</td>
+<td>3.0.4</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>mcp</td>
+<td>2.3.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>mcp-types</td>
+<td>2.3.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>mdurl</td>
+<td>0.1.2</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>numpy</td>
+<td>2.5.5</td>
+<td>BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0</td>
+</tr>
+<tr>
+<td>openai</td>
+<td>3.60.0</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>opentelemetry-api</td>
+<td>1.45.2</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>orjson</td>
+<td>3.13.0</td>
+<td>MPL-2.0 AND (Apache-2.0 OR MIT)</td>
+</tr>
+<tr>
+<td>packaging</td>
+<td>26.4</td>
+<td>Apache-2.0 OR BSD-2-Clause</td>
+</tr>
+<tr>
+<td>pandas</td>
+<td>3.1.1</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>pillow</td>
+<td>13.0.0</td>
+<td>MIT-CMU</td>
+</tr>
+<tr>
+<td>pyarrow</td>
+<td>26.0.1</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>pycparser</td>
+<td>3.12</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>pydantic</td>
+<td>2.14.4</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pydantic-core</td>
+<td>2.50.5</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pydub</td>
+<td>0.25.1</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>pygments</td>
+<td>2.21.0</td>
+<td>BSD-2-Clause</td>
+</tr>
+<tr>
+<td>pyjwt</td>
+<td>2.15.1</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pyproj</td>
+<td>3.8.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pyshp</td>
+<td>3.1.9</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>python-dateutil</td>
+<td>4.0.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>python-multipart</td>
+<td>0.0.34</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>pytz</td>
+<td>2026.6</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>pywin32</td>
+<td>312</td>
+<td>Python Software Foundation License</td>
+</tr>
+<tr>
+<td>pyyaml</td>
+<td>6.0.4</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>referencing</td>
+<td>0.37.0</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>rich</td>
+<td>15.0.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>rpds-py</td>
+<td>2026.9.1</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>safehttpx</td>
+<td>0.1.7</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>semantic-version</td>
+<td>2.10.0</td>
+<td>BSD License</td>
+</tr>
+<tr>
+<td>shapely</td>
+<td>2.2.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>shellingham</td>
+<td>1.5.4</td>
+<td>ISC License (ISCL)</td>
+</tr>
+<tr>
+<td>sniffio</td>
+<td>1.3.1</td>
+<td>MIT License; Apache Software License</td>
+</tr>
+<tr>
+<td>sse-starlette</td>
+<td>3.7.1</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>starlette</td>
+<td>1.10.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>tomlkit</td>
+<td>0.14.0</td>
+<td>MIT License</td>
+</tr>
+<tr>
+<td>tqdm</td>
+<td>4.70.1</td>
+<td>MPL-2.0 AND MIT</td>
+</tr>
+<tr>
+<td>truststore</td>
+<td>0.10.5</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>typer</td>
+<td>0.29.3</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>typing-extensions</td>
+<td>4.16.0</td>
+<td>PSF-2.0</td>
+</tr>
+<tr>
+<td>typing-inspection</td>
+<td>0.4.5</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>tzdata</td>
+<td>2026.6</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>uvicorn</td>
+<td>0.54.0</td>
+<td>BSD-3-Clause</td>
+</tr>
+</tbody>
+</table>
+</body></html>

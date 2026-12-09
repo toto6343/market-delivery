@@ -36,7 +36,7 @@ code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; 
 </ul>
 <table>
 <tr><th>팀 이름</th><td>미래물류단</td></tr>
-<tr><th>작품명</th><td>상권배송 (후보 상권 비교 에이전트)</td></tr>
+<tr><th>작품명</th><td>상권배송 (후보 상권 비교 에이전트)<br><small>운영 엔드포인트: https://sangwon-baesong-e6868b.agent.be-myagent.ai/agent/v1/run</small></td></tr>
 <tr><th>1. 해결하려는 문제와<br>이용 대상</th><td>
 <p><b>이용 대상:</b> 서울에서 카페·음식점·미용실 같은 소규모 매장 창업을 준비하며, <b>임대 계약 직전에 후보지 2~3곳을 놓고 고민하는 예비 창업자</b></p>
 <p><b>문제</b></p>
@@ -75,14 +75,14 @@ code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; 
 </ul>
 <p class="label">사용한 모델 · 도구:</p>
 <ul>
-<li><b>모델:</b> Builder Model Connectors의 <span class="todo">[사용한 모델명]</span> — 도구 호출과 결과 설명에만 사용하며, 점수·순위·판정·금액은 만들지 않습니다.</li>
+<li><b>모델:</b> Builder Model Connectors의 qwen-gen — 도구 호출과 결과 설명에만 사용하며, 점수·순위·판정·금액은 만들지 않습니다.</li>
 <li><b>도구:</b> Python 3.12, MCP Python SDK, Docker(Builder Git 소스 빌드), Gradio 6(보조 화면), pandas·pyarrow, 데이터 가공 시 pyproj·shapely·pyshp, 테스트 pytest(123개, GitHub Actions에서 Ubuntu·Windows 자동 실행)</li>
 <li><b>데이터(공공데이터, 이용허락범위 제한 없음):</b> 서울시 상권분석서비스(인구·점포·추정매출·영역·상권변화지표·집객시설·아파트), 한국부동산원 임대동향(임대료·공실률), 소상공인 상가정보</li>
 </ul>
 </td></tr>
 <tr><th>4. 사용법</th><td>
 <ol>
-<li>호출 주소(POST): <span class="todo">[운영 엔드포인트 주소]/agent/v1/run</span></li>
+<li>운영 엔드포인트(POST): <code>https://sangwon-baesong-e6868b.agent.be-myagent.ai/agent/v1/run</code></li>
 <li>헤더: <code>x-api-key: &lt;심사용 API 키&gt;</code>, <code>Content-Type: application/json</code> (심사용 키는 공모전이 안내하는 방법으로 따로 전달하며 이 문서에는 적지 않습니다)</li>
 <li>본문: <code>{"input_value": "마포구에서 카페를 하려고 해요. 예산은 3,000만원이고 경험은 1년 미만이에요.", "input_type": "chat", "output_type": "chat"}</code></li>
 <li>응답 JSON의 <code>outputs[0].outputs[0].results.message.text</code>에 답변이 있습니다. 한 줄 요약 → 후보 표(순위·상권배후지·총점·판정·예산 대비 임대료·상권 변화) → 후보별 강점·약점과 메모 → 계약 전 확인할 점 → 주의 문구 순서로 나옵니다.</li>
@@ -92,9 +92,9 @@ code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; 
 <tr><th>5. 테스트 시나리오</th><td>
 <p><small>숫자와 판정은 MCP 도구(코드)가 계산하므로 같은 입력이면 언제나 같습니다. 답변 문장의 표현은 실행마다 조금 달라질 수 있습니다.</small></p>
 <div class="sc"><span class="k">1) 입력:</span> "마포구에서 카페를 하려고 해요. 예산은 3,000만원이고 경험은 1년 미만이에요."
-<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 마포역 4번 63.8점 <b>추천</b>, 용강동주민센터 56.3점 <b>조건부</b>, 경의선책거리 53.5점 <b>조건부</b>. 세 곳 모두 예산 대비 임대료 "부담 큼". 마포역 4번의 상권 변화(참고)는 "정체(HH)".</div></div>
+<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 마포역 4번 63.8점 <b>추천</b>, 용강동주민센터 56.3점 <b>조건부</b>, 경의선책거리 53.5점 <b>조건부</b>. 세 곳 모두 12개월 임대료가 예산의 108.1%(부담 큼, 가정 면적 50㎡). 마포역 4번의 상권 변화(참고)는 "정체(HH)".</div></div>
 <div class="sc"><span class="k">2) 입력:</span> "마포구에서 한식당 창업, 예산 6천만원, 경험 없음"
-<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 만리재 68.4점 <b>추천</b>, 서울서부지방법원 65.3점 <b>추천</b>, 애오개역 3번 63.7점 <b>추천</b>. 예산 점검은 가정 면적 66㎡ 기준으로 계산.</div></div>
+<div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 만리재 68.4점 <b>추천</b>, 서울서부지방법원 65.3점 <b>추천</b>, 애오개역 3번 63.7점 <b>추천</b>. 12개월 임대료는 예산의 71.4%(부담 큼, 가정 면적 66㎡).</div></div>
 <div class="sc"><span class="k">3) 입력:</span> "도봉구 카페 후보 비교해줘. 예산 5천만원"
 <div class="exp"><span class="k">기대 결과:</span> 후보 3곳 — 도봉우체국 65.0점 <b>추천</b>, 창2동주민센터 62.7점 <b>추천</b>, 방학초등학교 61.6점 <b>추천</b>. 도봉구는 임대료 데이터가 없어 비용 항목을 중립 50점으로 계산했으며, 그 때문에 판정이 달라질 수 있다는 안내(도봉우체국 기준 총점 57.5~72.5점, '조건부'~'추천')가 함께 나옵니다.</div></div>
 <p style="margin:4px 0 0"><small>추가 확인: "부산 해운대구에서 카페 하고 싶어요" → 지원 지역(서울 25개 구)이 아니라는 안내. 이 밖에 직접 비교, 같은 매출을 공유하는 배후지 처리 등 시나리오 9개를 자동 테스트로 매번 확인합니다.</small></p>
