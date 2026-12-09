@@ -118,8 +118,14 @@ $env:AGENTFLOW_API_KEY = "<발급한 API 키>"
 ```
 
 ```powershell
-curl.exe -s -X POST "<호출 주소>" -H "x-api-key: $env:AGENTFLOW_API_KEY" -H "Content-Type: application/json" -d '{\"input_value\":\"마포구에서 카페를 하려고 해요. 예산은 3,000만원이에요.\",\"input_type\":\"chat\",\"output_type\":\"chat\"}'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 ```
+
+```powershell
+$resp = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "https://sangwon-baesong-e6868b.agent.be-myagent.ai/agent/v1/run" -Headers @{ "x-api-key" = $env:AGENTFLOW_API_KEY } -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes('{"input_value":"마포구에서 카페를 하려고 해요. 예산은 3,000만원이에요.","input_type":"chat","output_type":"chat"}')); $j = [Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray()).TrimStart([char]0xFEFF) | ConvertFrom-Json; $j.outputs[0].outputs[0].results.message.text
+```
+
+Windows PowerShell 5.1에서 한글이 깨지지 않도록 응답을 UTF-8로 직접 읽습니다.
 
 답변은 응답 JSON의 `outputs[0].outputs[0].results.message.text`에 있습니다.
 

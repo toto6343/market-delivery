@@ -17,8 +17,14 @@
    ```
 
    ```powershell
+   [Console]::OutputEncoding = [Text.Encoding]::UTF8
+   ```
+
+   ```powershell
    Clear-Host
    ```
+
+   첫 줄은 한글 답변이 깨지지 않게 하는 설정입니다(Windows PowerShell 5.1은 그대로 두면 한글이 깨집니다).
 
    글자 크기를 키우고(Ctrl + 마우스 휠), 아래 "엔드포인트 호출 명령"을 메모장에 복사해 둡니다.
 3. **응답 대기:** 한 번 실행에 10~12초 걸립니다. 기다리는 동안 대본의 설명을 말하고, 편집할 때 대기 구간을 잘라도 됩니다.
@@ -28,7 +34,7 @@
 **엔드포인트 호출 명령** (메모장에 복사해 두기)
 
 ```powershell
-$r = Invoke-RestMethod -Method Post -Uri "https://sangwon-baesong-e6868b.agent.be-myagent.ai/agent/v1/run" -Headers @{ "x-api-key" = $env:AGENTFLOW_API_KEY } -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes('{"input_value":"도봉구 카페 후보 비교해줘. 예산 5천만원","input_type":"chat","output_type":"chat"}')); $r.outputs[0].outputs[0].results.message.text
+$resp = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "https://sangwon-baesong-e6868b.agent.be-myagent.ai/agent/v1/run" -Headers @{ "x-api-key" = $env:AGENTFLOW_API_KEY } -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes('{"input_value":"도봉구 카페 후보 비교해줘. 예산 5천만원","input_type":"chat","output_type":"chat"}')); $j = [Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray()).TrimStart([char]0xFEFF) | ConvertFrom-Json; $j.outputs[0].outputs[0].results.message.text
 ```
 
 ## 진행
